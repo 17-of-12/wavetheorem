@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "status": "verified",
+  "paper": "https://arxiv.org/abs/2611.02028",
+  "implementation": "independent bounded scalar profile",
+  "task": {
+    "name": "g_dsp_zero_state",
+    "entry": "g_dsp_zero_state",
+    "language": "loom",
+    "buffers": [
+      {
+        "name": "state",
+        "role": "output",
+        "shape": [
+          1,
+          256
+        ],
+        "dtype": "float32",
+        "elem_bytes": 4
+      }
+    ],
+    "grid": 1,
+    "block": 256,
+    "warp": 32,
+    "fuel": [
+      256,
+      64,
+      64,
+      64
+    ],
+    "pins": {},
+    "mutable": [],
+    "indirect": null
+  },
+  "trusted_assumptions": [
+    "Lean 4.19.0, its kernel and standard axioms (actual dependencies printed below)",
+    "The pinned scalar GPU machine and its per-operation definitions",
+    "Python Loom parser (RDNA4 target), fixed lowering, and token read-back formatter",
+    "Python PyTorch AST formalization of the independent reference module",
+    "Host launch geometry, contiguous float32 layouts, aligned and disjoint named buffers",
+    "Exact arithmetic interpretation: floating-point rounding and numerical error are outside the theorem",
+    "Race-free phase reduction from the sequential folds to GPU interleavings (external metatheory)"
+  ],
+  "scope": [
+    "Bounded, concrete shapes and one-dimensional launches; all input scalar values",
+    "Only float32 buffers; scalar +, -, *, max; exact nonnegative int32 index arithmetic",
+    "Warp/block/grid folds; the Loom frontend (RDNA4) exposes block barriers, full warp barriers, and halt",
+    "No PTX, tensor-core collectives, async operations, atomics, data-dependent control, or numerical guarantee",
+    "Full hardware conformance is not established; finite MI300X scalar samples are separate evidence",
+    "Syntactic segment grouping and repetition; no general induction-based loop segmentation",
+    "Only computations with the same scalar expression structure currently prove automatically"
+  ],
+  "source_readback": true,
+  "seeded_inout": false,
+  "mutable_buffers": [],
+  "obligations": [
+    {
+      "name": "loom-structural-shape",
+      "mode": "structural",
+      "theorem": null,
+      "refusal": null
+    },
+    {
+      "name": "trace_equality",
+      "mode": "computed",
+      "theorem": "LarkCertificate.htrace_unit",
+      "refusal": "proved by rfl over the full launch (Lean evaluates the 256-thread execution and compares it with traceData); not a structural derivation"
+    },
+    {
+      "name": "bounds_in_allocation",
+      "mode": "exhaustive",
+      "theorem": "LarkCertificate.bounds_in_allocation",
+      "refusal": "decided in a single pass over the 256 concrete accesses (offset < buffer size); no structural bounds lemma is cited"
+    },
+    {
+      "name": "coverage_exactly_once",
+      "mode": "structural",
+      "theorem": "LarkCertificate.coverage_exactly_once",
+      "refusal": null
+    },
+    {
+      "name": "race_free",
+      "mode": "structural",
+      "theorem": "LarkCertificate.race_free",
+      "refusal": null
+    },
+    {
+      "name": "segment_equivalence",
+      "mode": "structural",
+      "theorem": "LarkCertificate.value_matches_spec",
+      "refusal": null
+    },
+    {
+      "name": "preserves_outside",
+      "mode": "structural",
+      "theorem": "LarkCertificate.preserves_outside_unit",
+      "refusal": null
+    }
+  ],
+  "model_sha256": "ee30e6714a61a87304e7e8700925bf7ef9c548560883dedaf7708abcc2efe1fd",
+  "model_profile": "scalar-v1",
+  "files": {
+    "Main.lean": "2f27a926db8020dde0e53850f63a88cc250348f6e61c3ac9eac0c07b2bc9dfa0",
+    "kernel.loom": "6e9f2f3c26f5d561c444572b837fc8df4228249478fdf24126a2cf7b58a6c385",
+    "reference.py": "6ab5264ac1191fa06946e0d928c979bb348a864a8f506b931aba50ae5784867f",
+    "task.json": "b91e140eae66d0ba503d022dcf7501fa8a4d063e14730f3718af66b30cc5601e",
+    "translation.json": "0753a9de8a0dcdff5dc1e47c4d91abe4dbf7058ba645365dfd3ee214ed645ff2",
+    "proposal.json": "f471e369636fd27ab568026bd0e64fbf7826523bbd59f38bc0bdd752d72407b5",
+    "lean-toolchain": "55e97be96000b5e9e290c9e74482e5e317861499a5540353ce845471bded8cea",
+    "lakefile.toml": "a3026ce1c2248600aa213c68023e6c54895e2a1a1200617947d1c115646df0c1"
+  },
+  "axiom_audit": "'LarkIndexInj.mem_range' depends on axioms: [propext, Quot.sound]\n'LarkIndexInj.rowMajor_in_range' depends on axioms: [propext, Quot.sound]\n'LarkIndexInj.rowMajor_inj' depends on axioms: [propext, Quot.sound]\n'LarkIndexInj.rowMajor_exactly_once' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LarkIndexInj.rowMajorList_succ' depends on axioms: [propext]\n'LarkIndexInj.rowMajorList_nodup' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LarkIndexInj.rowMajorList_length' depends on axioms: [propext]\n'LarkIndexInj.rowMajorList_mem' depends on axioms: [propext, Quot.sound]\n'LarkIndexInj.rowMajorList_bdd' depends on axioms: [propext, Quot.sound]\n'LarkIndexInj.range_col_nodup' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LarkIndexInj.rowMajorRect_nodup' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LarkIndexInj.srcDst_disjoint' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LarkUniqueWriter.writers' does not depend on any axioms\n'LarkUniqueWriter.UniqueWriter' does not depend on any axioms\n'LarkUniqueWriter.injOn' does not depend on any axioms\n'LarkUniqueWriter.writers_cons' depends on axioms: [propext]\n'LarkUniqueWriter.mem_writes' depends on axioms: [propext, Quot.sound]\n'LarkUniqueWriter.filter_idempotent' depends on axioms: [propext]\n'LarkUniqueWriter.UniqueWriter_nil' depends on axioms: [propext]\n'LarkUniqueWriter.UniqueWriter_single' depends on axioms: [propext]\n'LarkUniqueWriter.UniqueWriter_cons' depends on axioms: [propext]\n'LarkUniqueWriter.UniqueWriter_append' depends on axioms: [propext, Quot.sound]\n'LarkUniqueWriter.writers_filter_writes' depends on axioms: [propext]\n'LarkUniqueWriter.UniqueWriter_filter_writes' depends on axioms: [propext]\n'LarkUniqueWriter.injOn_of_global' does not depend on any axioms\n'LarkUniqueWriter.UniqueWriter_of_injective' depends on axioms: [propext, Quot.sound]\n'LarkUniqueWriter.UniqueWriter_of_writes_eq_map' depends on axioms: [propext, Quot.sound]\n'LarkUniqueWriter.writes_nodup_at_most_one' depends on axioms: [propext, Quot.sound]\n'LarkUniqueWriter.UniqueWriter_implies_no_write_conflict' depends on axioms: [propext, Quot.sound]\n'LarkRaceFree.BufferSplit' does not depend on any axioms\n'LarkRaceFree.BufferReadOnly' does not depend on any axioms\n'LarkRaceFree.raceFree_of_uniqueWriter_splits' depends on axioms: [propext, Quot.sound]\n'LarkIndexEval.evalIndex_asFn_agrees' depends on axioms: [propext, Quot.sound]\n'LarkIndexEval.slotAddr_eval' depends on axioms: [propext, Quot.sound]\n'LarkIndexEval.slotOffset_inj' depends on axioms: [propext, Quot.sound]\n'LarkIndexEval.slotAddr_inj' depends on axioms: [propext, Quot.sound]\n'LarkIndexEval.slotAddr_location' depends on axioms: [propext, Quot.sound]\n'LarkIndexEval.activeThreads_mem' depends on axioms: [propext, Quot.sound]\n'LarkIndexEval.activeThreads_nodup' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LarkIndexEval.activeThreads_slotOffset_inj' depends on axioms: [propext, Quot.sound]\n'LarkIndexEval.slotCopy_exactly_once' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LarkZeroState.zeroAddr_eval' depends on axioms: [propext, Quot.sound]\n'LarkZeroState.zeroOffset_inj' depends on axioms: [propext, Quot.sound]\n'LarkZeroState.zeroAddr_inj' depends on axioms: [propext, Quot.sound]\n'LarkZeroState.zeroState_exactly_once' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LarkZeroState.zeroOffset_surjective' depends on axioms: [propext, Quot.sound]\n'LarkModelInOut.initial_mutable' depends on axioms: [propext, Quot.sound]\n'LarkModelInOut.initial_readonly' depends on axioms: [propext, Quot.sound]\n'LarkModelInOut.initial_controls' depends on axioms: [propext, Quot.sound]\n'LarkModelInOut.pre_satisfiable' depends on axioms: [propext, Quot.sound]\n'LarkPreserve.execute_preserves' depends on axioms: [propext, Quot.sound]\n'LarkPreserve.runLane_preserves' depends on axioms: [propext, Quot.sound]\n'LarkPreserve.runWarp_preserves' depends on axioms: [propext, Quot.sound]\n'LarkPreserve.runBlock_preserves' depends on axioms: [propext, Quot.sound]\n'LarkPreserve.runGrid_preserves' depends on axioms: [propext, Quot.sound]\n'LarkPreserve.untouched_of_writers' depends on axioms: [propext, Quot.sound]\n'LarkPreserve.preserves_outside' depends on axioms: [propext, Quot.sound]\n'LarkPreserve.preserves_outside_seeded' depends on axioms: [propext, Quot.sound]\n'LarkZeroStatePreserve.zeroLoc_seededCell' depends on axioms: [propext]\n'LarkCertificate.htrace_unit' does not depend on any axioms\n'LarkCertificate.bounds_in_allocation' does not depend on any axioms\n'LarkCertificate.coverage_exactly_once' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LarkCertificate.race_free' depends on axioms: [propext, Classical.choice, Quot.sound]\n'LarkCertificate.value_matches_spec' depends on axioms: [propext, Quot.sound]\n'LarkCertificate.preserves_outside_unit' depends on axioms: [propext, Quot.sound]\n",
+  "attempts": [
+    {
+      "attempt": 1,
+      "accepted": true
+    }
+  ],
+  "accesses": 256,
+  "numerical_testing": "not performed; proof concerns exact operations",
+  "recheck": "lake build (or lean Main.lean); lark check also validates source and artifact binding"
+}

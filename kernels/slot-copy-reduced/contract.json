@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "contract_id": "slot-copy-reduced.wp063",
+  "kernel": {
+    "symbol": "g_ink_slot_copy",
+    "target": "gfx1201",
+    "wave_size": 32,
+    "code_object_sha256": "8d8da2f1b4aae8e85f40ba1b68af2f05f3b37503ae4638e4b08a3cd4baccfedb",
+    "notes": "compiled with loom-compile hrx-loom 0.3.0, --root=@g_ink_slot_copy --target=amdgpu:gfx1201 --format=amdgpu-hsaco; 9,184 B; artifact stored at certificates/kernel.gfx1201.hsaco"
+  },
+  "support_domain": {
+    "shapes": [
+      {
+        "name": "reduced_slot_copy",
+        "constraints": {
+          "tokens_max": 8192,
+          "grid": "1x3x1",
+          "block": 64,
+          "channels": 96
+        }
+      }
+    ],
+    "excluded": [
+      "production geometry; not verbatim deployed source; no artifact claim unless compiled and hashed"
+    ]
+  },
+  "obligations": [
+    "bounds_in_allocation",
+    "coverage_exactly_once",
+    "race_freedom"
+  ],
+  "numerical_contract": {
+    "kind": "exact_bitwise",
+    "notes": "structural copy; no numerical claim in this package"
+  }
+}

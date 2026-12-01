@@ -1,0 +1,13 @@
+{
+  "origin": "Inkling-2-Mini deployed Loom program, fullc2304/llm.fullc2304.loom; helpers @g_kv_offset and @g_kv_offset8 (lines 10-62)",
+  "author": "WaveTheorem engine lane: extraction, contract and proof; the program is the project's deployed artifact",
+  "license": "internal project; no public license declared for the deployed program",
+  "program_path": "[project-home]/projects/inkling/tmp/reproduce/fullc2304/llm.fullc2304.loom",
+  "program_sha256": "9bcdfe186111f89a68fa7e1a3755c7cdf0b08e0f4d1bbab1292a0c729d7672fb",
+  "casper_deployed_sha256": "9bcdfe186111f89a68fa7e1a3755c7cdf0b08e0f4d1bbab1292a0c729d7672fb",
+  "source_lines": "10-62",
+  "compiler": "loom-compile 0.3.0, --root=@g_dsp_kv_store_paged --target=amdgpu:gfx1201 --format=amdgpu-hsaco",
+  "code_object_sha256": "e3c86d3e9619c5622a489ae118f9afa4f9a4c6402aa42e5295f33a6046189fa7",
+  "code_object_bytes": 9192,
+  "extracted_at": "2026-11-27"
+}

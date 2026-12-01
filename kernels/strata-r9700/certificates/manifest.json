@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "kernel_id": "strata-r9700",
+  "contract": {
+    "path": "contract.json",
+    "sha256": "08162d34038303284d77882929260ddce048f5abc7cf4ba2a9e1c7e52d680969"
+  },
+  "targets": [
+    {
+      "target": "gfx1201",
+      "wave_size": 32,
+      "artifact_sha256": "63b8bf45b3014753a0c8bb19cbebcc7e4377427946ac402339f93f3e57b9c247"
+    }
+  ],
+  "claims": [
+    {
+      "property": "bounds_in_allocation",
+      "scope": "k_r9700_quant_f32_to_fp8_16 as shipped in the gfx1201 object (63b8bf45...); src/kernel.loom is the byte slice of its declaration (ink_hip_r9700_fp8.hip.h lines 421-443 in the v0.2.23 tag)",
+      "status": "not_attempted"
+    },
+    {
+      "property": "numerical_error_bound",
+      "scope": "k_r9700_quant_f32_to_fp8_16 per-16 E4M3FN quantisation, scale am/448, in the shipped object (63b8bf45...)",
+      "status": "not_attempted"
+    },
+    {
+      "property": "race_freedom",
+      "scope": "k_r9700_quant_f32_to_fp8_16 in the shipped object (63b8bf45...); the grid maps 64 (block,sub) pairs per workgroup to disjoint 16-element runs",
+      "status": "not_attempted"
+    },
+    {
+      "property": "coverage_exactly_once",
+      "scope": "the 378-entry resource record: the inventory covers the object's kernel table; name-reconciliation.json reports every object name resolves to a source declaration (RE-lane artifact, TESTED_EMPIRICAL)",
+      "status": "not_attempted"
+    }
+  ],
+  "evidence": [
+    { "path": "evidence/strata-inkling-0.1.70-gfx1201.co", "sha256": "63b8bf45b3014753a0c8bb19cbebcc7e4377427946ac402339f93f3e57b9c247" },
+    { "path": "evidence/gfx1201-kernel-inventory.json", "sha256": "0225b6af22e05aad3b85bc79c05b722156e4c482765e8e2b03dfe13e69e5cd3b" },
+    { "path": "evidence/resource-record-summary.json", "sha256": "8ccbad25f13e7d21f2f55b93b81cf621aff1e1c5daac9a364ddb41feaaa10d69" },
+    { "path": "evidence/derive_resource_record.py", "sha256": "d459da73177d464750785388773daba31df3a15f18e7186fd2ce9ce4eea83e93" },
+    { "path": "evidence/geometries.json", "sha256": "b62960cf4fe8054f6ec19501efee130ce77b79d3e724e656fd49e82bce32d7ed" },
+    { "path": "evidence/name-reconciliation.json", "sha256": "e31967499c7ecfa68ab866a7ddde278024f22563005872ecf7ca5508c1353090" },
+    { "path": "evidence/source-manifest.json", "sha256": "eeb7a8373a158a3ba6e008cfb7a6d107cf3c18f95b2834158bcd33d6568559b6" },
+    { "path": "evidence/ink_hip_r9700_cfg.hpp", "sha256": "a3bbd2a900e3cf0e19af30f09a63789495bff25d6cadea1d06ad250f9bc3c4c6" },
+    { "path": "evidence/geometry_checks.hpp", "sha256": "d7533814729ff0a7aca28fbe5a2c55d31e18e30eb9b0e1e927870e9f14f36203" },
+    { "path": "evidence/geometry.hpp", "sha256": "175775db467519ede2abf16deb923922264b85d1824631f4229ced24b33eff93" },
+    { "path": "evidence/flash_next.hpp", "sha256": "534d96c143bc931b265ee10d824093f039868eecfa2da183ae177c0561b1155b" },
+    { "path": "evidence/ink_batch.h", "sha256": "a283da3db8f11d9cec9f069690434424600ec0655d80f935bc033270820c0088" }
+  ],
+  "assumptions": [
+    "compiler_metadata_is_true: the sgpr/vgpr/shared/private counts in evidence/gfx1201-kernel-inventory.json are the compiler's own report for the shipped object (TESTED_EMPIRICAL); the occupancy checks in WaveTheorem.Campaign.StrataR9700 assume these counts and assume the object is intended to run on the target",
+    "tag_is_close_source: the public tag v0.2.23 is the closest published source, but the shipped engine binary was built from the un-published f-0221-rc1 d8d4c2d16f6e; the geometry, cfg and ring evidence is read from the tag, and the recorded divergences (15 tag kernels absent from the object, source id) are in evidence/source-manifest.json and evidence/name-reconciliation.json"
+  ],
+  "known_limitations": [
+    "No claim in this package is about the correctness of any Strata kernel. The kernel is HIP C++, not Loom IR: the Reader refuses it, so every machine obligation stays not_attempted; a hand translation would be hand_reconstructed at best (docs/27: harvest, do not port)",
+    "The resource record is compiler metadata read from the object's amdhsa_kernel_code notes - the compiler's claim about its own code, not a device fact - and it carries no AGPR or physical-register counts (null in every entry); nothing in the package or the Lean module is a claim about the AGPR file",
+    "The doc-vs-code contradiction (the cfg header's line-3 'ALL switches are strictly OFF by default' vs line 57 'kDefaultOn = true') is recorded in NOTES.md in the docs/02 claims vocabulary and machine-checked in the trusted tree as WaveTheorem.Campaign.StrataR9700.DocVsCode.documented_default_refuted; the manifest cannot carry it as a claim, because a refuted status would require a proof context (source-extraction binding or Lark certificate) that a reader-bound HIP package cannot have",
+    "The geometry evidence is read from the v0.2.23 tag, whose source is not proved byte-identical to the shipped f-0221-rc1 build; the geometry verdicts are therefore CHECKED_FINITE over the recorded tag values, not over the binary"
+  ],
+  "provenance": {
+    "origin": "Niko1221/Strata v0.2.23 (tag 4560d03793482ef367294cfbd86a4df8d5679e72); gfx1201 code object shipped in strata-inkling 0.1.70 (built from un-published f-0221-rc1 d8d4c2d16f6e); RE harvest at [project-home]/projects/kernel-rea; intake by the kernel lane (WP-070), 2026-11-28",
+    "author": "Strata contributors (Niko1221 et al.) for the engine and code object; kernel lane (lean-kernel) for the intake records and the WaveTheorem.Campaign.StrataR9700 module",
+    "license": "MIT (upstream engine, licence sha256 949b9b0aada7476006469e58ee4ffb0e0f68c2d9137e90a356757b61a09d37f0); intake records and Lean module are part of the lean-kernel project"
+  },
+  "binding": {
+    "kind": "reader"
+  }
+}

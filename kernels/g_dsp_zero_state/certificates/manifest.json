@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "kernel_id": "g_dsp_zero_state",
+  "contract": {
+    "path": "contract.json",
+    "sha256": "d1813d94ca6ffe139d2258ebba7a4c76d28ec95b2943941e584dca0b53dabcee"
+  },
+  "targets": [
+    {
+      "target": "gfx1201",
+      "wave_size": 32,
+      "artifact_sha256": null
+    }
+  ],
+  "claims": [
+    {
+      "property": "bounds_in_allocation",
+      "scope": "demo shape (task.json)",
+      "status": "proved_concrete"
+    },
+    {
+      "property": "race_freedom",
+      "scope": "demo shape (task.json)",
+      "status": "proved_concrete"
+    },
+    {
+      "property": "coverage_exactly_once",
+      "scope": "demo shape (task.json)",
+      "status": "proved_concrete"
+    },
+    {
+      "property": "value_matches_spec",
+      "scope": "demo shape (task.json)",
+      "status": "proved_concrete"
+    },
+    {
+      "property": "preserves_outside",
+      "scope": "demo shape (task.json)",
+      "status": "proved_concrete"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "reference.py",
+      "sha256": "6ab5264ac1191fa06946e0d928c979bb348a864a8f506b931aba50ae5784867f"
+    },
+    {
+      "path": "certificates/lark/report.json",
+      "sha256": "560442a55f609680db96f0a148283354811f627e3c521af95dcdf08f13e1e9eb"
+    },
+    {
+      "path": "certificates/lark/Main.lean",
+      "sha256": "2f27a926db8020dde0e53850f63a88cc250348f6e61c3ac9eac0c07b2bc9dfa0"
+    },
+    {
+      "path": "certificates/lark/kernel.loom",
+      "sha256": "6e9f2f3c26f5d561c444572b837fc8df4228249478fdf24126a2cf7b58a6c385"
+    },
+    {
+      "path": "certificates/lark/task.json",
+      "sha256": "b91e140eae66d0ba503d022dcf7501fa8a4d063e14730f3718af66b30cc5601e"
+    },
+    {
+      "path": "certificates/lark/proposal.json",
+      "sha256": "f471e369636fd27ab568026bd0e64fbf7826523bbd59f38bc0bdd752d72407b5"
+    }
+  ],
+  "assumptions": [
+    "demo package: geometry pinned by task.json; no deployment geometry claimed",
+    "certificate replay: `lark check` re-renders from the digested inputs and re-runs Lean against the recorded report (see README.md)"
+  ],
+  "known_limitations": [
+    "no artifact captured; targets.artifact_sha256 is null",
+    "the certificate is for the pinned demo shape only (grid 1, block 256, 1x256 buffer); other shapes are outside the bounded certificate profile"
+  ],
+  "provenance": {
+    "origin": "extracted from [gpu-host]:/opt/loom/Inkling-2-Mini-fp8kv/program/llm.loom",
+    "author": "Inkling program (external kernel; not written for WaveTheorem)",
+    "license": "to be settled before any release (docs/13 \u00a72)"
+  }
+}

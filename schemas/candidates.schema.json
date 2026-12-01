@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://wavetheorem.invalid/schemas/candidates.schema.json",
+  "title": "WaveTheorem candidate bundle (test plan)",
+  "description": "A bundle emitted by wavetheorem-config-search and normalised by the CLI. Each candidate's legality obligations are proved (LEGAL_PROVED) and its ordering is an ESTIMATED priority list, never a predicted time. This file is a plan for a GPU session, not a result.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "bundle", "device", "ranking", "ordering", "legality", "candidates"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "bundle": { "type": "string" },
+    "row_elems_assumption": { "type": "integer", "minimum": 1 },
+    "device": { "type": "string" },
+    "ranking": { "const": "ESTIMATED" },
+    "legality": { "const": "LEGAL_PROVED" },
+    "ordering": {
+      "type": "string",
+      "description": "The stated lexicographic priority used to order candidates. Not a performance model."
+    },
+    "candidates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "row_elems", "elem_bytes", "vec_elems", "vector_bytes", "lane_count",
+          "stride_bytes", "rows_per_tile", "pad_bytes", "accesses_per_row",
+          "accesses_per_lane", "waves_per_cu", "evidence", "ranking"
+        ],
+        "properties": {
+          "row_elems": { "type": "integer", "minimum": 1 },
+          "elem_bytes": { "type": "integer", "minimum": 1, "maximum": 8 },
+          "vec_elems": { "type": "integer", "minimum": 1 },
+          "vector_bytes": { "enum": [4, 8, 16] },
+          "lane_count": { "type": "integer", "minimum": 32, "maximum": 1024 },
+          "stride_bytes": { "type": "integer", "minimum": 1 },
+          "rows_per_tile": { "type": "integer", "minimum": 1 },
+          "pad_bytes": { "type": "integer", "minimum": 0 },
+          "accesses_per_row": { "type": "integer", "minimum": 1 },
+          "accesses_per_lane": { "type": "integer", "minimum": 1 },
+          "waves_per_cu": { "type": "integer", "minimum": 0, "maximum": 64 },
+          "evidence": { "const": "LEGAL_PROVED" },
+          "ranking": { "const": "ESTIMATED" }
+        }
+      }
+    }
+  }
+}

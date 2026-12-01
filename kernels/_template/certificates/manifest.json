@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "kernel_id": "fill_in_kernel_id",
+  "contract": null,
+  "targets": null,
+  "claims": [
+    {
+      "property": "bounds_in_allocation",
+      "scope": "FILL-IN: the shape and geometry the claim would cover",
+      "status": "not_attempted"
+    },
+    {
+      "property": "race_freedom",
+      "scope": "FILL-IN: the shape and geometry the claim would cover",
+      "status": "not_attempted"
+    },
+    {
+      "property": "coverage_exactly_once",
+      "scope": "FILL-IN: the shape and geometry the claim would cover",
+      "status": "not_attempted"
+    },
+    {
+      "property": "preserves_outside",
+      "scope": "FILL-IN: the shape and geometry the claim would cover",
+      "status": "not_attempted"
+    }
+  ],
+  "evidence": null,
+  "assumptions": [],
+  "known_limitations": [],
+  "provenance": null
+}

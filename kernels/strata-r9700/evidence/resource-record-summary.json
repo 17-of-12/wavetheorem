@@ -1,0 +1,67 @@
+{
+ "derived_utc": "2026-11-28",
+ "code_object": {
+  "file": "evidence/strata-inkling-0.1.70-gfx1201.co",
+  "sha256": "63b8bf45b3014753a0c8bb19cbebcc7e4377427946ac402339f93f3e57b9c247",
+  "note": "the record is bound to the object this inventory was dumped from"
+ },
+ "inventory_sha256": "0225b6af22e05aad3b85bc79c05b722156e4c482765e8e2b03dfe13e69e5cd3b",
+ "target": "gfx1201",
+ "kernel_count": 378,
+ "distinct_name_count": 261,
+ "per_field": {
+  "sgpr": {
+   "min": 0,
+   "max": 107,
+   "median": 20,
+   "p90": 51,
+   "p95": 71,
+   "p99": 102,
+   "zero_count": 75,
+   "above_128": 0,
+   "above_224": 0,
+   "at_256": 0
+  },
+  "vgpr": {
+   "min": 0,
+   "max": 256,
+   "median": 21,
+   "p90": 134,
+   "p95": 206,
+   "p99": 255,
+   "zero_count": 75,
+   "above_128": 43,
+   "above_224": 14,
+   "at_256": 4
+  },
+  "shared_bytes": {
+   "min": 0,
+   "max": 43520,
+   "median": 0,
+   "p90": 21764,
+   "p95": 27652,
+   "p99": 41472,
+   "zero_count": 217,
+   "above_128": 136,
+   "above_224": 132,
+   "at_256": 4
+  },
+  "private_bytes": {
+   "min": 0,
+   "max": 1184,
+   "median": 0,
+   "p90": 0,
+   "p95": 0,
+   "p99": 132,
+   "zero_count": 370,
+   "above_128": 5,
+   "above_224": 4,
+   "at_256": 0
+  }
+ },
+ "not_recorded": {
+  "registers.agpr": "null in every entry; no AGPR figure in the record",
+  "registers.physical": "null in every entry; no physical-register figure"
+ },
+ "evidence_class": "TESTED_EMPIRICAL: compiler metadata read from the shipped code object's .note section. This is the compiler's claim about its own code, not a device measurement; no occupancy claim in the package or the Lean module is stronger than that."
+}

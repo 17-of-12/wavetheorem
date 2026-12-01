@@ -1,0 +1,19 @@
+name = "wavetheorem"
+version = "0.1.0"
+defaultTargets = ["WaveTheorem", "wavetheorem-selftest", "wavetheorem-config-search"]
+
+# Deliberately no Mathlib dependency. See docs/02-TRUST.md: core Lean 4 plus
+# Std.Tactic.BVDecide is enough for the supported obligation class, keeps the
+# trusted base small and keeps a clean build under a minute.
+
+[[lean_lib]]
+name = "WaveTheorem"
+globs = ["WaveTheorem", "WaveTheorem.+"]
+
+[[lean_exe]]
+name = "wavetheorem-selftest"
+root = "Selftest"
+
+[[lean_exe]]
+name = "wavetheorem-config-search"
+root = "ConfigSearch"

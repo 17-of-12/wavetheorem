@@ -1,0 +1,34 @@
+kernel.def export("g_ink_slot_to_buf") @g_ink_slot_to_buf(%tokens: index) {
+  %c1 = index.constant 1 : index
+  %c256 = index.constant 256 : index
+  %cb = index.constant 3 : index
+  kernel.launch.config workgroups(%tokens, %cb, %c1) workgroup_size(%c256, %c1, %c1) : index
+} launch(%tokens_arg: index, %src_slot_arg: index, %bank: buffer, %dst: buffer) {
+  %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
+  %ss = index.assume %src_slot_arg [range(%src_slot_arg, 0, 7)] : index
+  %tok_id = kernel.workgroup.id<x> : index
+  %tok = index.assume %tok_id [lt(%tok_id, %tokens)] : index
+  %blk = kernel.workgroup.id<y> : index
+  %tid = kernel.workitem.id<x> : index
+  %c0 = index.constant 0 : index
+  %c256 = index.constant 256 : index
+  %cH4 = index.constant 576 : index
+  %off_b = index.mul %blk, %c256 : index
+  %c_raw = index.add %off_b, %tid : index
+  %in = index.cmp ult, %c_raw, %cH4 : index
+  scf.if %in {
+    %ch = index.assume %c_raw [range(%c_raw, 0, 575)] : index
+    %zero = index.constant 0 : offset
+    %bv = buffer.view %bank[%zero] : buffer -> view<8x[%tokens]x576x4xf32>
+    %dv = buffer.view %dst[%zero] : buffer -> view<[%tokens]x576x4xf32>
+    %v = vector.load %bv[%ss, %tok, %ch, %c0] : view<8x[%tokens]x576x4xf32> -> vector<4xf32>
+    vector.store %v, %dv[%tok, %ch, %c0] : vector<4xf32>, view<[%tokens]x576x4xf32>
+  }
+  kernel.return
+}
+
+kernel.def export("g_ink_add") @g_ink_add(%tokens: index) {
+  %c1 = index.constant 1 : index
+  %c256 = index.constant 256 : index
+  %cb = index.constant 3 : index
+  kernel.launch.config workgroups(%tokens, %cb, %c1) workgroup_size(%c256, %c1, %c1) : index

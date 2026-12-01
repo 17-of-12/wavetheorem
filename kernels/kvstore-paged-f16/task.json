@@ -1,0 +1,73 @@
+{
+  "name": "kvstore-paged-f16",
+  "entry": "g_dsp_kv_store_paged",
+  "language": "loom",
+  "buffers": [
+    {
+      "name": "k_in",
+      "role": "input",
+      "shape": [
+        1,
+        8,
+        128
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "v_in",
+      "role": "input",
+      "shape": [
+        1,
+        8,
+        128
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "knorm",
+      "role": "input",
+      "shape": [
+        128
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "info",
+      "role": "input",
+      "shape": [
+        1,
+        4
+      ],
+      "dtype": "int32"
+    },
+    {
+      "name": "origins",
+      "role": "input",
+      "shape": [
+        1,
+        5
+      ],
+      "dtype": "int32"
+    },
+    {
+      "name": "arena",
+      "role": "output",
+      "shape": [
+        2,
+        2,
+        1024
+      ],
+      "dtype": "float16"
+    }
+  ],
+  "launch": {
+    "grid": 1,
+    "block": 256,
+    "warp": 32
+  },
+  "pins": {
+    "tokens_arg": 1,
+    "context_arg": 16,
+    "pool_arg": 2
+  }
+}

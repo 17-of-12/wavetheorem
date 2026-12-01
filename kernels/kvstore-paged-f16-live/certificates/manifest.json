@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "kernel_id": "kvstore-paged-f16-live",
+  "contract": {
+    "path": "contract.json",
+    "sha256": "e8b5e81aa3b2e8a8829154b099421a8dabacf13a61980f8d1038ea6879b40d5b"
+  },
+  "targets": [
+    {
+      "target": "gfx1201",
+      "wave_size": 32,
+      "artifact_sha256": "e3c86d3e9619c5622a489ae118f9afa4f9a4c6402aa42e5295f33a6046189fa7"
+    }
+  ],
+  "claims": [
+    {
+      "property": "address_equivalence",
+      "scope": "Nat model of @g_kv_offset/@g_kv_offset8 in 9bcdfe18..., page size 16, B in {2048,1024}, position < blocks*16, table injective on [0,blocks)",
+      "status": "proved_symbolic",
+      "theorem": "kvSlot_eq_pageAddress"
+    },
+    {
+      "property": "bounds_in_allocation",
+      "scope": "same model; table k*16+16 <= pool for k < blocks; plane < planes",
+      "status": "proved_symbolic",
+      "theorem": "kvSlot_lt"
+    },
+    {
+      "property": "byte_range_valid",
+      "scope": "same model; bytes + B <= planes*pool*B",
+      "status": "proved_symbolic",
+      "theorem": "kvBytes_lt"
+    },
+    {
+      "property": "race_freedom",
+      "scope": "straight-line address arithmetic only; the store body is not modelled",
+      "status": "unsupported"
+    },
+    {
+      "property": "numerical_bitwise",
+      "scope": "byte-level reading (ADR-017): the f16 store row's 1024 two-byte element ranges tile the 2048-byte row [kvBytes, kvBytes+2048) exactly once and the store's element index is the load's element index, element type opaque; the f16 RMSnorm/RoPE body and f16 value semantics are out of scope",
+      "status": "proved_symbolic",
+      "theorem": "f16Store_bytes"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "spec.lean",
+      "sha256": "5948ef926c55b0a4f547aaf2bc11d737b82924025e35cdd75ef3d971cf25666b"
+    },
+    {
+      "path": "certificates/kernel.gfx1201.hsaco",
+      "sha256": "e3c86d3e9619c5622a489ae118f9afa4f9a4c6402aa42e5295f33a6046189fa7"
+    }
+  ],
+  "assumptions": [
+    "for the row r whose record is at origins[40*r], the map at its field-4 byte offset is injective on [0, blocks); distinct rows may share physical pages (prefix cache, fork, checkpoint) under the host refcount, and that cross-row aliasing is outside this model",
+    "table k * 16 + 16 <= pool for every k < blocks",
+    "position < blocks * 16 (the kernel's page < blocks bound)",
+    "the code object is the one produced by loom-compile 0.3.0 from the live program 13762314..."
+  ],
+  "known_limitations": [
+    "source/layout scope only; the deterministic Loom importer does not exist, so this is not a claim about the deployed binary",
+    "the FP RMSnorm/RoPE/f16 store body is not modelled",
+    "i32/offset wraparound is not modelled (unbounded Nat)",
+    "the live program 13762314... is a snapshot; re-admit only while the program file still has this hash",
+    "the page-map assumption is per row; a global map over all rows is not injective once rows share prefix pages"
+  ],
+  "provenance": {
+    "origin": "live production program 13762314... (fp8kv package, 2026-11-27), helpers @g_kv_offset/@g_kv_offset8 and entry g_dsp_kv_store_paged",
+    "author": "WaveTheorem engine lane",
+    "license": "internal project; no public license declared for the deployed program"
+  },
+  "binding": {
+    "kind": "source-extraction",
+    "source": {
+      "program_path": "[project-home]/projects/inkling/tmp/reproduce/live/llm.13762314.loom",
+      "program_sha256": "13762314b8c0693dc5ee09068a180e6a808c9515a5972096dc2211fccfeaa3e6",
+      "line_ranges": [
+        [
+          10,
+          62
+        ],
+        [
+          40601,
+          40728
+        ]
+      ],
+      "slice_sha256": "122398d51ba8daa1ea58a61918b4d2bb05a49cded1bfbd12b6dfe4f4d8a2d9a1"
+    },
+    "proof": {
+      "path": "spec.lean",
+      "sha256": "5948ef926c55b0a4f547aaf2bc11d737b82924025e35cdd75ef3d971cf25666b",
+      "module": "WaveTheorem.Campaign.KvStorePaged"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "contract_id": "g_dsp_zero_state",
+  "kernel": {
+    "symbol": "g_dsp_zero_state",
+    "target": "gfx1201",
+    "code_object_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "notes": "demo package: artifact not captured; sha is a zero placeholder"
+  },
+  "support_domain": {
+    "shapes": [
+      {
+        "name": "demo",
+        "constraints": {
+          "note": "1x256 state, grid 1, block 256, wave 32"
+        }
+      }
+    ]
+  },
+  "obligations": [
+    "bounds_in_allocation",
+    "race_freedom",
+    "coverage_exactly_once"
+  ],
+  "numerical_contract": {
+    "kind": "exact_bitwise"
+  },
+  "allocation": {
+    "expression": "prod(shape) * dtype_bytes",
+    "element_size_bytes": 4,
+    "source": "task.json buffer shapes"
+  }
+}

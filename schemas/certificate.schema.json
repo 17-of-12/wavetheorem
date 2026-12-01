@@ -1,0 +1,101 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://wavetheorem.invalid/schemas/certificate.schema.json",
+  "title": "WaveTheorem rewrite certificate",
+  "description": "An ordered list of rule citations. It contains no proof terms and no Lean source: the checker applies the named trusted rule at the named position and composes stored theorems. A citation whose rule id is unknown, or whose version differs from the registry, is refused before anything is applied.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "contract_id",
+    "baseline_kir_sha256",
+    "candidate_kir_sha256",
+    "steps"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "contract_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+    },
+    "baseline_kir_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "candidate_kir_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule_id",
+          "rule_version",
+          "path"
+        ],
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]*$"
+          },
+          "rule_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "l",
+                "r"
+              ]
+            },
+            "description": "Position from the root: 'l'/'r' descend into the left/right child. The supported spine is add, mul, sub, and, or (both children) plus shl and shr (left/operand only); any other position, including 'r' of a shift and everything under xor, is refused, not skipped."
+          }
+        }
+      }
+    },
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "enum": [
+            "pure_address_equivalence",
+            "address_equivalence",
+            "bounds_in_allocation",
+            "tail_mask_correct"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "proved_symbolic",
+            "proved_concrete",
+            "tested",
+            "refuted",
+            "unsupported",
+            "timeout",
+            "not_attempted"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "property",
+        "status",
+        "scope"
+      ]
+    }
+  }
+}

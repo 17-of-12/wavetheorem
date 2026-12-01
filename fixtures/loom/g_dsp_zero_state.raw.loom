@@ -1,0 +1,16 @@
+kernel.def export("g_dsp_zero_state") @g_dsp_zero_state(%blocks: index) {
+  %c1 = index.constant 1 : index
+  %c256 = index.constant 256 : index
+  kernel.launch.config workgroups(%blocks, %c1, %c1) workgroup_size(%c256, %c1, %c1) : index
+} launch(%blocks_arg: index, %state: buffer) {
+  %blocks = index.assume %blocks_arg [range(%blocks_arg, 1, 1024)] : index
+  %blk_id = kernel.workgroup.id<x> : index
+  %blk = index.assume %blk_id [lt(%blk_id, %blocks)] : index
+  %tid = kernel.workitem.id<x> : index
+  %t = index.assume %tid [range(%tid, 0, 255)] : index
+  %zero = index.constant 0 : offset
+  %zf = scalar.constant 0.0 : f32
+  %sv = buffer.view %state[%zero] : buffer -> view<[%blocks]x256xf32>
+  view.store %zf, %sv[%blk, %t] : f32, view<[%blocks]x256xf32>
+  kernel.return
+}

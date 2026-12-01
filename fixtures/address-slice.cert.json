@@ -1,0 +1,21 @@
+{
+  "schema_version": 2,
+  "contract_id": "pilot.address.v1",
+  "baseline_kir_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "candidate_kir_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+  "steps": [
+    {
+      "rule_id": "pure.mul_pow2_to_shl.k4",
+      "rule_version": 1,
+      "path": [
+        "r"
+      ]
+    }
+  ],
+  "claim": {
+    "property": "pure_address_equivalence",
+    "note": "lane * 16 becomes lane << 4. Measured NOT to change emitted code at -O2 on gfx1201; kept as the replay fixture, not as an optimisation.",
+    "status": "not_attempted",
+    "scope": "pilot address slice: lane * 16 -> lane << 4; structural replay fixture, no proof claimed"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "g_ink_slot_to_slot",
+  "entry": "g_ink_slot_to_slot",
+  "language": "loom",
+  "buffers": [
+    {
+      "name": "bank",
+      "role": "output",
+      "shape": [
+        8,
+        1,
+        576,
+        4
+      ],
+      "dtype": "float32"
+    }
+  ],
+  "launch": {
+    "grid": 3,
+    "block": 256,
+    "warp": 32
+  }
+}

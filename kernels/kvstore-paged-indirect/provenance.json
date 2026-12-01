@@ -1,0 +1,5 @@
+{
+  "origin": "extracted from [gpu-host]:/opt/loom/Inkling-2-Mini-fp8kv/program/llm.loom",
+  "author": "Inkling program (external kernel; not written for WaveTheorem)",
+  "license": "to be settled before any release (docs/13 \u00a72)"
+}

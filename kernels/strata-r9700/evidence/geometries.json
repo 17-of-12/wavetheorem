@@ -1,0 +1,166 @@
+{
+ "geometry_hpp": {
+  "sha256": "175775db467519ede2abf16deb923922264b85d1824631f4229ced24b33eff93",
+  "default_fields": {
+   "n_embd": "2560",
+   "n_layers": "48",
+   "qsa_interval": "4",
+   "n_vocab": "248320",
+   "ssm_state_size": "128",
+   "ssm_k_heads": "16",
+   "ssm_v_heads": "48",
+   "ssm_d_conv": "4",
+   "ssm_conv_channels": "10240",
+   "ssm_value_dim": "6144",
+   "n_head": "24",
+   "n_head_kv": "2",
+   "head_dim": "256",
+   "n_rot": "64",
+   "idx_q_heads": "4",
+   "idx_key_dim": "128",
+   "idx_block": "4",
+   "idx_top_k": "2048",
+   "hc": "4",
+   "hc_lr": "320",
+   "n_expert": "512",
+   "n_expert_used": "10",
+   "n_ff": "640",
+   "n_ff_shexp": "640",
+   "n_mtp_layers": "0"
+  }
+ },
+ "geometries": {
+  "flash_next.hpp": {
+   "sha256": "534d96c143bc931b265ee10d824093f039868eecfa2da183ae177c0561b1155b",
+   "title": "Qwen3.8-Flash-Next (qwen4exp), the shape the engine ships for.",
+   "kGeometryName": "flash_next",
+   "assignments": {},
+   "bytes": 511
+  },
+  "q4_big.hpp": {
+   "sha256": "b8dd3a2e2657be3a24ee1be9c96d5cfa389631a06e5d148b93d899c524918631",
+   "title": "G3, the 397B-A17B class: hidden 4096, 60 layers, 32:2 heads, 64 GDN value heads, 512 experts top-10, ff 1024, hc low rank 512",
+   "kGeometryName": "q4_big",
+   "assignments": {
+    "n_embd": "4096",
+    "n_layers": "60",
+    "n_head": "32",
+    "n_head_kv": "2",
+    "ssm_v_heads": "64",
+    "ssm_conv_channels": "2 * g.ssm_state_size * g.ssm_k_heads + g.ssm_state_size * g.ssm_v_heads",
+    "ssm_value_dim": "g.ssm_state_size * g.ssm_v_heads",
+    "hc_lr": "512",
+    "n_expert": "512",
+    "n_expert_used": "10",
+    "n_ff": "1024",
+    "n_ff_shexp": "1024"
+   },
+   "bytes": 859
+  },
+  "q4_deep.hpp": {
+   "sha256": "bd4fbf75e75104b818dffaa5074d23bfeaccff09d05d0fff4803cd73daa8361f",
+   "title": "Flash-Next with 64 layers (G4): only the layer count differs",
+   "kGeometryName": "q4_deep",
+   "assignments": {
+    "n_embd": "2560",
+    "n_layers": "64",
+    "n_head": "24",
+    "n_head_kv": "2",
+    "ssm_v_heads": "48",
+    "ssm_conv_channels": "2 * g.ssm_state_size * g.ssm_k_heads + g.ssm_state_size * g.ssm_v_heads",
+    "ssm_value_dim": "g.ssm_state_size * g.ssm_v_heads",
+    "hc_lr": "320",
+    "n_expert": "512",
+    "n_expert_used": "10",
+    "n_ff": "640",
+    "n_ff_shexp": "640"
+   },
+   "bytes": 794
+  },
+  "q4_lite.hpp": {
+   "sha256": "a2cc54ae2f855c6535693defd212652c04fd787883cf91e0022dc4139339f6ff",
+   "title": "G1, the 35B-A3B class scaled onto Flash-Next's layer set: hidden 2048, 40 layers, 16:2 heads, 32 GDN value heads, 256 experts top-8, ff 512, hc low rank 256",
+   "kGeometryName": "q4_lite",
+   "assignments": {
+    "n_embd": "2048",
+    "n_layers": "40",
+    "n_head": "16",
+    "n_head_kv": "2",
+    "ssm_v_heads": "32",
+    "ssm_conv_channels": "2 * g.ssm_state_size * g.ssm_k_heads + g.ssm_state_size * g.ssm_v_heads",
+    "ssm_value_dim": "g.ssm_state_size * g.ssm_v_heads",
+    "hc_lr": "256",
+    "n_expert": "256",
+    "n_expert_used": "8",
+    "n_ff": "512",
+    "n_ff_shexp": "512"
+   },
+   "bytes": 889
+  },
+  "q4_mid.hpp": {
+   "sha256": "6373f513d10188f5d37712dfded9a63e14857ed5a33f2ac5a47bd12890c94855",
+   "title": "G2, the 122B-A10B class: hidden 3072, 48 layers, 32:2 heads, 64 GDN value heads, 256 experts top-8, ff 1024, hc low rank 384",
+   "kGeometryName": "q4_mid",
+   "assignments": {
+    "n_embd": "3072",
+    "n_layers": "48",
+    "n_head": "32",
+    "n_head_kv": "2",
+    "ssm_v_heads": "64",
+    "ssm_conv_channels": "2 * g.ssm_state_size * g.ssm_k_heads + g.ssm_state_size * g.ssm_v_heads",
+    "ssm_value_dim": "g.ssm_state_size * g.ssm_v_heads",
+    "hc_lr": "384",
+    "n_expert": "256",
+    "n_expert_used": "8",
+    "n_ff": "1024",
+    "n_ff_shexp": "1024"
+   },
+   "bytes": 857
+  }
+ },
+ "finite_checks": [
+  {
+   "geometry": "flash_next(default)",
+   "check": "ssm_conv_channels == 2*ssm_state_size*ssm_k_heads + ssm_state_size*ssm_v_heads",
+   "lhs": 10240,
+   "rhs": 10240,
+   "ok": true
+  },
+  {
+   "geometry": "flash_next(default)",
+   "check": "ssm_value_dim == ssm_state_size*ssm_v_heads",
+   "lhs": 6144,
+   "rhs": 6144,
+   "ok": true
+  },
+  {
+   "geometry": "flash_next(default)",
+   "check": "n_qsa_layers == n_layers/qsa_interval",
+   "lhs": 12,
+   "rhs_comment": "12 (header comment \"QSA (12 layers)\")",
+   "ok": true
+  },
+  {
+   "geometry": "flash_next(default)",
+   "check": "n_gdn_layers == n_layers - n/qsa",
+   "lhs": 36,
+   "rhs_comment": "36 (header comment \"GDN (36 layers)\")",
+   "ok": true
+  },
+  {
+   "geometry": "flash_next(default)",
+   "check": "hc_dim == hc*n_embd",
+   "lhs": 10240,
+   "note": "10240; equals ssm_conv_channels by coincidence, not by relation",
+   "ok": true
+  },
+  {
+   "geometry": "flash_next(default)",
+   "check": "n_head*head_dim vs n_embd",
+   "lhs": 6144,
+   "rhs": 2560,
+   "ok": false,
+   "note": "24*256=6144 != 2560 -> QSA attention width is not n_embd; ask upstream or model as separate field (n_qsa_dim)"
+  }
+ ]
+}

@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "kernel_id": "kvstore-paged-indirect",
+  "contract": {
+    "path": "contract.json",
+    "sha256": "29f3308c6e5f596bcba313c0ed3acfe3d44aca642f28947224db817b84538663"
+  },
+  "targets": [
+    {
+      "target": "gfx1201",
+      "wave_size": 32,
+      "artifact_sha256": null
+    }
+  ],
+  "claims": [
+    {
+      "property": "unique_writer",
+      "scope": "declared page geometry (task.json indirect_addresses: 4 pages of 16 positions, byte stride 32768, off 0; the deployed store's address form at the pinned demo scale)",
+      "theorem": "LarkCertificate.indirect_unique_writer",
+      "status": "proved_symbolic"
+    },
+    {
+      "property": "coverage_exactly_once",
+      "scope": "block range [0, 4 * 16) of the declared page geometry (the complete declared page list [0, 1, 2, 3])",
+      "theorem": "LarkCertificate.page_table_coverage",
+      "status": "proved_symbolic"
+    },
+    {
+      "property": "bounds_in_allocation",
+      "scope": "the paged store's writes into the pool",
+      "status": "not_attempted"
+    },
+    {
+      "property": "race_freedom",
+      "scope": "the paged store's own trace",
+      "status": "not_attempted"
+    },
+    {
+      "property": "value_matches_spec",
+      "scope": "the paged store",
+      "status": "not_attempted"
+    },
+    {
+      "property": "preserves_outside",
+      "scope": "the paged store's writes vs the declared output region: the region is defined as exactly the locations of the stores of the declared page list under the declared page-table addressing form (task.json indirect_addresses: 4 pages of 16 positions, byte stride 32768, off 0); stated at the level the machine can express - the page table is a parameter of the statement (the machine model has no load constructor) and the trace-to-page link hw (the writes the trace records are exactly the stores at the page list's locations) is the premise tying the claim to the store's write set; no injectivity premise (an aliasing table collides stores within the declared region, it cannot move a write outside it)",
+      "theorem": "LarkCertificate.preserves_outside_paged",
+      "status": "proved_symbolic"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "reference.py",
+      "sha256": "6ab5264ac1191fa06946e0d928c979bb348a864a8f506b931aba50ae5784867f"
+    },
+    {
+      "path": "certificates/lark/report.json",
+      "sha256": "7e7a9c73c157e7f951a02980fd5f4fd8d5988f5161af8142395eb37e5b5820d9"
+    },
+    {
+      "path": "certificates/lark/Main.lean",
+      "sha256": "db2bc3e9f26537a1ce015a300492f455b36c89c012b53e4a7acea04f5b57c238"
+    },
+    {
+      "path": "certificates/lark/kernel.loom",
+      "sha256": "6e9f2f3c26f5d561c444572b837fc8df4228249478fdf24126a2cf7b58a6c385"
+    },
+    {
+      "path": "certificates/lark/task.json",
+      "sha256": "45463c9095468f5e2284a64d609c2387b089fc5ff684c83c6421d9ac5e4e70c4"
+    },
+    {
+      "path": "certificates/lark/proposal.json",
+      "sha256": "f471e369636fd27ab568026bd0e64fbf7826523bbd59f38bc0bdd752d72407b5"
+    }
+  ],
+  "assumptions": [
+    "demo package: the declared page geometry is pinned by task.json (4 pages of 16, byte stride 32768); the deployed scale is not claimed",
+    "kvPageTableInj: the page-table injectivity hypothesis the package supplies by that name (task.json indirect_addresses.hypothesis); it is a premise of the unique_writer and coverage theorems (not of the preserves_outside theorem - preservation outside needs no injectivity), and it is stated, not discharged in the certificate",
+    "certificate replay: `lark check` re-renders from the digested inputs and re-runs Lean against the recorded report (see README.md)"
+  ],
+  "known_limitations": [
+    "no artifact captured; targets.artifact_sha256 is null",
+    "the vehicle kernel is the zero-state demo shape (same slice as kernels/g_dsp_zero_state): the renderer's zero-state shape is the only shape that inlines the Lark.Indirect / Lark.IndirectPreserve bridges, and the claims are about the declared page geometry, not the vehicle's writes",
+    "the paged store's own trace obligations bounds_in_allocation, race_freedom and value_matches_spec remain not_attempted: their facts live only in the store's data-dependent trace (the host invariant keeping table entries inside the pool, the trace's page-table loads, value semantics), which the machine model cannot express (no load constructor); the Nat-level layout facts live in kernels/kvstore-paged-f16",
+    "the certificate is for the pinned demo scale of the declared page geometry only; other page geometries are outside the bounded certificate profile"
+  ],
+  "provenance": {
+    "origin": "extracted from [gpu-host]:/opt/loom/Inkling-2-Mini-fp8kv/program/llm.loom",
+    "author": "Inkling program (external kernel; not written for WaveTheorem)",
+    "license": "to be settled before any release (docs/13 \u00a72)"
+  }
+}

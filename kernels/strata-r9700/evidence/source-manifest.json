@@ -1,0 +1,151 @@
+{
+ "generated_utc": "2026-11-28",
+ "host": "[host-machine]",
+ "upstream": {
+  "repo": "Niko1221/Strata",
+  "tag": "v0.2.23",
+  "tag_commit": "4560d03793482ef367294cfbd86a4df8d5679e72",
+  "release_published": "2026-11-27T18:43:32Z",
+  "licence": "MIT",
+  "licence_sha256": "949b9b0aada7476006469e58ee4ffb0e0f68c2d9137e90a356757b61a09d37f0"
+ },
+ "downloads": {
+  "Strata-v0.2.23-source.zip": {
+   "bytes": 50108783,
+   "sha256_note": "see R9700-FINDINGS.md; unzip -t OK"
+  },
+  "strata-inkling-0.1.70-linux-x86_64-hip-rx9070.tar.gz": {
+   "bytes": 95133994,
+   "sha256": "83d2e864533592dafa50915bf7115211d731be1463810a66495a83f3310bf01f"
+  }
+ },
+ "engine_hip_files": {
+  "CMakeLists.txt": {
+   "bytes": 6411,
+   "sha256": "6ebe67c4bced93601b085b16548ff745c16efaec96656e4940a3c3e7f10d65ca"
+  },
+  "ink_hip_backend.hip.cpp": {
+   "bytes": 643069,
+   "sha256": "30c810166a6efaddbb8f8d98d15590cd2fc303b4aa8d5bcef22d899077fad60b"
+  },
+  "ink_hip_blaslt.hpp": {
+   "bytes": 13467,
+   "sha256": "22dc12aa317e15911083018e0d19fc44044cf4640c1aa8b7c7a0c74c26a2279f"
+  },
+  "ink_hip_codecs.hip.h": {
+   "bytes": 372702,
+   "sha256": "ba7b4578badc8f68b3052293e6e615eea59e522576d9c9069db1340020a9382a"
+  },
+  "ink_hip_common.hip.h": {
+   "bytes": 14631,
+   "sha256": "d38f25f4081019116bf45f4aee6e74583e429c3e60c0b8da556b3c03297fb2e9"
+  },
+  "ink_hip_df2.hip.h": {
+   "bytes": 84448,
+   "sha256": "35e8354d8644b58dabff28796a5e461b920472ab26c2f8b87c2338e6d727cfa0"
+  },
+  "ink_hip_gguf_types_test.hip.cpp": {
+   "bytes": 29259,
+   "sha256": "3b8b3ec9f98d9c6498774b6bf588ef500ba95db406ced6bbf3f892db56b0b1a9"
+  },
+  "ink_hip_hybrid.hpp": {
+   "bytes": 27175,
+   "sha256": "d973d80c48a866e4d124ae9634b87be765c09b84726805eb1b4f239e0c6706f0"
+  },
+  "ink_hip_iq_codecs.hip.h": {
+   "bytes": 7473,
+   "sha256": "b4a698a3dc35537349b7b52558b8ce797cf72529f871f2ed1887222aeadf10aa"
+  },
+  "ink_hip_ops.hip.h": {
+   "bytes": 191518,
+   "sha256": "4f9b77f999746411a72744cf5a3373a824179ff25eb71f0fffd5807d0c0a6add"
+  },
+  "ink_hip_promote_policy.h": {
+   "bytes": 1942,
+   "sha256": "472a31f6bdebb7808f455e1f1e516bf6b0428a945cebb3089303f8c156819a53"
+  },
+  "ink_hip_r9700_attn.hip.h": {
+   "bytes": 36840,
+   "sha256": "f8eea646b9d59977e559fa34f386da0dd75cf87a5152dc2160ce84436ed89e3a"
+  },
+  "ink_hip_r9700_cfg.hpp": {
+   "bytes": 10677,
+   "sha256": "a3bbd2a900e3cf0e19af30f09a63789495bff25d6cadea1d06ad250f9bc3c4c6"
+  },
+  "ink_hip_r9700_fp8.hip.h": {
+   "bytes": 128069,
+   "sha256": "7187eaf2976bda624015fe0c1038c6bd2705af6ef53ed4ee5e5c56a178177517"
+  },
+  "ink_hip_r9700_spec.hip.h": {
+   "bytes": 28897,
+   "sha256": "04e462a0bd36bc029fc4484ef339452c5d473134f0f97ee1bb9ad77fb21f9409"
+  },
+  "ink_hip_r9700_state.hpp": {
+   "bytes": 29179,
+   "sha256": "964329907c5a45a3e1a448754129204046de4cc46b5477b43ac51da0044745a3"
+  },
+  "ink_hip_rdna2_gemm.hip.h": {
+   "bytes": 5119,
+   "sha256": "fbf06471240d4301a2fe5cb736bbd0278bb76d49db5384632101f6f86cad552e"
+  },
+  "ink_hip_strixhalo_cfg.hpp": {
+   "bytes": 13425,
+   "sha256": "6d67283e8130f9375efc3506a29b8e6a9845d29d14aa5243f27bb649d3bc82ba"
+  },
+  "ink_hip_strixhalo_decode.hip.h": {
+   "bytes": 122430,
+   "sha256": "c53343e1343470eed12b7f1e025fd59f707d819b48ec6dfde8d3b6c4907654f7"
+  },
+  "ink_hip_strixhalo_megakernel.hip.h": {
+   "bytes": 29283,
+   "sha256": "0fb0f929f3b253449f639b23ae713aaa43ab79eeaf261111449d1e2c8aa95c25"
+  },
+  "ink_hip_strixhalo_prefill.hip.h": {
+   "bytes": 73781,
+   "sha256": "fd2a67b2ab131369bb283b201519bda7a42c7836d9ad61f21497b83b1ae7a771"
+  },
+  "ink_hip_strixhalo_uma.hip.h": {
+   "bytes": 36109,
+   "sha256": "26025e7a28271373faf9d4f910fd3a4fb90cee973a0ec0e79fa399e852ee41a1"
+  },
+  "ink_hip_test.hip.cpp": {
+   "bytes": 24286,
+   "sha256": "5938f0f0511dd5d00df510f7ce445f438173a07aaf7cb10c0da9e379ebdcd62c"
+  },
+  "ink_hip_tree.hip.h": {
+   "bytes": 61486,
+   "sha256": "cda47f438646f99cc64c62f58d231e2905e1cec0d1efa9d4995e88b9c719e69a"
+  }
+ },
+ "geometries": {
+  "geometry.hpp": {
+   "bytes": 5491,
+   "sha256": "175775db467519ede2abf16deb923922264b85d1824631f4229ced24b33eff93"
+  },
+  "flash_next.hpp": {
+   "bytes": 511,
+   "sha256": "534d96c143bc931b265ee10d824093f039868eecfa2da183ae177c0561b1155b"
+  },
+  "q4_big.hpp": {
+   "bytes": 859,
+   "sha256": "b8dd3a2e2657be3a24ee1be9c96d5cfa389631a06e5d148b93d899c524918631"
+  },
+  "q4_deep.hpp": {
+   "bytes": 794,
+   "sha256": "bd4fbf75e75104b818dffaa5074d23bfeaccff09d05d0fff4803cd73daa8361f"
+  },
+  "q4_lite.hpp": {
+   "bytes": 889,
+   "sha256": "a2cc54ae2f855c6535693defd212652c04fd787883cf91e0022dc4139339f6ff"
+  },
+  "q4_mid.hpp": {
+   "bytes": 857,
+   "sha256": "6373f513d10188f5d37712dfded9a63e14857ed5a33f2ac5a47bd12890c94855"
+  }
+ },
+ "artifacts": {
+  "pkg/strata-inkling": "70effe33259225c7093a31af87782c1968029093ca979c53f841e32fc3cd35d6",
+  "artifacts/strata-inkling-0.1.70-gfx1201.co": "63b8bf45b3014753a0c8bb19cbebcc7e4377427946ac402339f93f3e57b9c247",
+  "artifacts/strata-inkling-0.1.70-gfx1200.co": "b24e85992cf64002e0175aaa8d7532efc99f7606d33d36874f876ca3f30b5731"
+ }
+}

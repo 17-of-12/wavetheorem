@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "contract_id": "pilot.address.v1",
+  "kernel": {
+    "symbol": "PLACEHOLDER_replace_with_the_real_gfx1201_symbol",
+    "target": "gfx1201",
+    "code_object_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "binding": "hand_reconstructed",
+    "extractor": "none (illustrative fixture)",
+    "extractor_version": "0"
+  },
+  "width": 64,
+  "inputs": [
+    { "id": 0, "type": "bv64", "meaning": "base pointer (kernel argument)", "uniform": true },
+    { "id": 1, "type": "bv64", "meaning": "lane index, zero-extended to 64 bits" }
+  ],
+  "nodes": [
+    { "id": "base",  "op": "inp", "input": 0 },
+    { "id": "lane",  "op": "inp", "input": 1 },
+    { "id": "elem",  "op": "cst", "value": "16" },
+    { "id": "off",   "op": "mul", "args": ["lane", "elem"] },
+    { "id": "addr",  "op": "add", "args": ["base", "off"] }
+  ],
+  "outputs": ["addr"],
+  "source_map": {
+    "base": "illustrative:0",
+    "lane": "illustrative:1",
+    "elem": "sizeof(element)",
+    "off":  "illustrative:2",
+    "addr": "illustrative:3"
+  },
+  "unsupported": [
+    "the real kernel's bounds check and tail mask are not modelled in this fixture"
+  ]
+}

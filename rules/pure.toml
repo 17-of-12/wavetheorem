@@ -1,0 +1,67 @@
+# Mirror of WaveTheorem.Rules.Pure.trustedRules.
+#
+# Two consumers exist: the Lean checker (source of truth for soundness) and any
+# non-Lean tooling that needs to validate a certificate's citations before asking
+# Lean to replay it. The ids and versions here MUST agree with
+# `trustedRules` in WaveTheorem/Rules/Pure.lean; `python/wavetheorem/cli.py rules
+# --check` compares them and fails on drift.
+#
+# A version bump in Lean requires a version bump here in the same commit.
+
+[registry]
+schema_version = 1
+# Lean registry the ids below are checked against, for traceability.
+lean_module = "WaveTheorem.Rules.Pure"
+lean_definition = "trustedRules"
+# Paths a rule may be applied at; anything else is refused by the checker.
+supported_spine = ["add", "mul", "shl", "sub", "and", "or", "shr"]
+
+[[rule]]
+id = "pure.add_zero"
+version = 1
+doc = "x + 0 = x, 64-bit"
+changes_emitted_code = false
+
+[[rule]]
+id = "pure.mul_one"
+version = 1
+doc = "x * 1 = x, 64-bit"
+changes_emitted_code = false
+
+[[rule]]
+id = "pure.and_self"
+version = 1
+doc = "x &&& x = x"
+changes_emitted_code = false
+
+[[rule]]
+id = "pure.add_assoc"
+version = 1
+doc = "(x + y) + z = x + (y + z), 64-bit wrapping"
+changes_emitted_code = false
+
+[[rule]]
+id = "pure.shl_shl"
+version = 1
+doc = "(x <<< n) <<< m = x <<< (n + m)"
+changes_emitted_code = false
+
+[[rule]]
+id = "pure.mul_pow2_to_shl.k4"
+version = 1
+doc = "x * 2^4 = x <<< 4, 64-bit"
+# Measured identical instruction stream for gfx1201 at -O2; see
+# docs/01-ENVIRONMENT.md section 4 and scripts/probe-compiler-identity.sh.
+changes_emitted_code = false
+
+[[rule]]
+id = "pure.mul_pow2_to_shl.k8"
+version = 1
+doc = "x * 2^8 = x <<< 8, 64-bit"
+changes_emitted_code = false
+
+[[rule]]
+id = "pure.mul_pow2_to_shl.k16"
+version = 1
+doc = "x * 2^16 = x <<< 16, 64-bit"
+changes_emitted_code = false

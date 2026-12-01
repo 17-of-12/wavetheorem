@@ -1,0 +1,18 @@
+{
+  "name": "fill_in_kernel_id",
+  "entry": "fill_in_entry",
+  "language": "loom",
+  "buffers": [
+    {
+      "name": "fill_in_buffer",
+      "role": "output",
+      "shape": [1, 1],
+      "dtype": "float32"
+    }
+  ],
+  "launch": {
+    "grid": 1,
+    "block": 1,
+    "warp": 32
+  }
+}

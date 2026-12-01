@@ -1,0 +1,14 @@
+// STUB - replace with the kernel in Loom IR.
+//
+// Loom IR text is the only source format the intake admits today.
+// HIP/CUDA source, PTX and LLVM IR are refused at the classify stage, and
+// no certificate can be built for them without first becoming Loom IR.
+//
+// A certifiable file needs at least a `kernel.def` (with `export("...")`)
+// carrying a `kernel.launch.config` and a `launch` body of constructs from
+// the Reader's v0 subset (docs/09 §3): index arithmetic, index.assume
+// bounds, buffer.view, scalar (or provably-contiguous vector) load/store,
+// scf.if without else, kernel.return.
+//
+// Until then, `intake classify` reports this file as `unknown` and
+// `intake admit` refuses the package at the classify stage.

@@ -1,0 +1,138 @@
+{
+  "name": "flash2_ts2_rdna4",
+  "entry": "g_ink_attention_flash2_ts2_rdna4",
+  "language": "loom",
+  "buffers": [
+    {
+      "name": "q",
+      "role": "input",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "r",
+      "role": "input",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "rel_bias",
+      "role": "input",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "sinks",
+      "role": "input",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "gate",
+      "role": "input",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "info",
+      "role": "input",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "tiles",
+      "role": "input",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "origins",
+      "role": "input",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "arena",
+      "role": "input",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "out",
+      "role": "output",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "tokens_arg",
+      "role": "input",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "int32"
+    },
+    {
+      "name": "layer_arg",
+      "role": "input",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "int32"
+    },
+    {
+      "name": "context_arg",
+      "role": "input",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "int32"
+    },
+    {
+      "name": "pool_arg",
+      "role": "input",
+      "shape": [
+        1,
+        1
+      ],
+      "dtype": "int32"
+    }
+  ],
+  "launch": {
+    "grid": 1,
+    "block": 192,
+    "warp": 32
+  }
+}

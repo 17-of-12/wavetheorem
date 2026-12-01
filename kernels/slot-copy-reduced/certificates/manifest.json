@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "kernel_id": "slot-copy-reduced",
+  "contract": {
+    "path": "contract.json",
+    "sha256": "e53aabc0d7c28d5fd33ee638339100cd256b4ef0f7a0fb675f5b4da73bda08c8"
+  },
+  "targets": [
+    {
+      "target": "gfx1201",
+      "wave_size": 32,
+      "artifact_sha256": "8d8da2f1b4aae8e85f40ba1b68af2f05f3b37503ae4638e4b08a3cd4baccfedb"
+    }
+  ],
+  "claims": [
+    {
+      "property": "bounds_in_allocation",
+      "scope": "reduced slot-copy fixture, grid 3x1x1 of 64 lanes, 96 channels, mutable dst; lark check rechecked",
+      "status": "proved_concrete"
+    },
+    {
+      "property": "coverage_exactly_once",
+      "scope": "reduced slot-copy fixture, grid 3x1x1 of 64 lanes, 96 channels, mutable dst; lark check rechecked",
+      "status": "proved_concrete"
+    },
+    {
+      "property": "race_freedom",
+      "scope": "reduced slot-copy fixture, grid 3x1x1 of 64 lanes, 96 channels, mutable dst; lark check rechecked",
+      "status": "proved_concrete"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "reference.py",
+      "sha256": "18ba9125745e76ef978d176cccded39e6b421b46764da72cd223386476ab061a"
+    },
+    {
+      "path": "certificates/kernel.gfx1201.hsaco",
+      "sha256": "8d8da2f1b4aae8e85f40ba1b68af2f05f3b37503ae4638e4b08a3cd4baccfedb"
+    },
+    {
+      "path": "certificates/lark/report.json",
+      "sha256": "10368737b5cd7acf0dbd202dbc7c97d945f9c85039365b82c08017bcc1b621a5"
+    },
+    {
+      "path": "certificates/lark/Main.lean",
+      "sha256": "868225cc70a571f6313bb0618a4a5e6a42b5e0c0e7e38771b468782ae48b9333"
+    },
+    {
+      "path": "certificates/lark/kernel.loom",
+      "sha256": "69929c565c6c5a488a94381675c49ae1a78371baf8bcbf41f6f1af96912db375"
+    },
+    {
+      "path": "certificates/lark/task.json",
+      "sha256": "b4ebc62d5ac959428f92eea2f14564a9d8c2e2ac6722b386c02e6a73c8ed58c0"
+    },
+    {
+      "path": "certificates/lark/reference.py",
+      "sha256": "18ba9125745e76ef978d176cccded39e6b421b46764da72cd223386476ab061a"
+    },
+    {
+      "path": "certificates/lark/proposal.json",
+      "sha256": "36acc15d4fba3d5ad87af2a27438ea6c48b9e19cc5d1b349f697ed20cca1a1fe"
+    }
+  ],
+  "assumptions": [
+    "the reduced fixture preserves the address formula of the raw fixture by construction (WP-034); it is not verbatim deployed source",
+    "the certificate is for the bounded task.json (grid 3x1x1, block 64, 96 channels) with mutable [dst]; unwritten cells are host-initialized and preserved (LarkModelInOut seeding)",
+    "the certificate was produced and rechecked with the pinned Lark 4.19 toolchain; certificates/lark/ is the artifact"
+  ],
+  "known_limitations": [
+    "reduced geometry: grid 3x1x1 of 64 lanes over 96 channels, not the deployed launch",
+    "the code object was compiled and hashed but is not claimed to be equivalent to any deployed kernel",
+    "the raw and deployed geometries exceed the Reader capacity profile",
+    "the certificate covers the bounded instance, not the deployed geometry",
+    "the mutable output seed is a trusted host assumption",
+    "the reference is the seeded in-out reference (bank, dst), not the original fixture's fill convention",
+    "the certificate's kernel is the reduced specialization, not the raw/deployed g_ink_slot_to_slot"
+  ],
+  "provenance": {
+    "origin": "WP-034 reduced specialization of fixtures/loom/g_ink_slot_to_slot.raw.loom; not verbatim deployed source",
+    "author": "engine lane",
+    "license": "internal project; no public license declared"
+  }
+}

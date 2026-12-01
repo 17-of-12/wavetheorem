@@ -1,0 +1,95 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://wavetheorem.invalid/schemas/contract.schema.json",
+  "title": "WaveTheorem kernel contract",
+  "description": "What a kernel is required to do, over which support domain, with which numerical contract, and which obligations must hold before any candidate is eligible. The contract is trusted input: a candidate may not weaken it, and an obligation listed here cannot be removed by a campaign.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "contract_id", "kernel", "support_domain", "obligations", "numerical_contract"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "contract_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$" },
+    "kernel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["symbol", "target", "code_object_sha256"],
+      "properties": {
+        "symbol": { "type": "string", "minLength": 1 },
+        "target": { "const": "gfx1201" },
+        "code_object_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "source_revision": { "type": "string" },
+        "wave_size": { "enum": [32, 64] },
+        "notes": { "type": "string" }
+      }
+    },
+    "support_domain": {
+      "description": "Every dimension a caller may legally use. An obligation holds only for values inside this domain; a check outside it is NOT_RUN, never PASS.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shapes"],
+      "properties": {
+        "shapes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "constraints": {
+                "type": "object",
+                "additionalProperties": { "type": ["integer", "string", "boolean"] }
+              }
+            }
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Explicitly out of scope. Anything listed here must produce UNSUPPORTED, not PASS."
+        }
+      }
+    },
+    "obligations": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "address_equivalence",
+          "coverage_exactly_once",
+          "bounds_in_allocation",
+          "no_address_wrap",
+          "byte_range_valid",
+          "tail_mask_correct",
+          "race_freedom",
+          "barrier_convergence",
+          "numerical_bitwise",
+          "numerical_error_bound"
+        ]
+      }
+    },
+    "numerical_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["exact_bitwise", "exact_integer", "idealized_real", "error_bound"] },
+        "error_bound": { "type": "string" },
+        "notes": { "type": "string" }
+      }
+    },
+    "allocation": {
+      "description": "The bound the address obligation is checked against.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expression": { "type": "string" },
+        "element_size_bytes": { "type": "integer", "minimum": 1 },
+        "max_end_bytes": { "type": "string" },
+        "source": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+// Reduced two-buffer specialization of fixtures/loom/g_ink_slot_to_slot.raw.loom
+// (WP-034 vector lowering). The fixture's geometry (tokens x 3 workgroups of
+// 256 lanes over 576 channels) exceeds the bounded certificate profile
+// (<=256 threads, <=4096 cells/buffer); this variant keeps the same
+// constructs -- 3D launch config, y workgroup id, masked scf.if, and
+// vector<4xf32> load/store -- at a bounded shape: grid 1x3x1 of 64 lanes,
+// 96 channels in 3 blocks of 64, slots specialized by their launch
+// predicates (ss=0, ds=1). The fixture's in-branch index.assume narrowing is
+// dropped because the v0 Reader's intervals are path-independent: the mask
+// %in already bounds %c_raw to the 96 channels on the taken path.
+kernel.def export("g_ink_slot_copy") @g_ink_slot_copy(%tokens: index) {
+  %c1 = index.constant 1 : index
+  %c64 = index.constant 64 : index
+  %cb = index.constant 3 : index
+  kernel.launch.config workgroups(%tokens, %cb, %c1) workgroup_size(%c64, %c1, %c1) : index
+} launch(%tokens_arg: index, %src_slot_arg: index, %dst_slot_arg: index, %bank: buffer, %dst: buffer) {
+  %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
+  %ss = index.assume %src_slot_arg [range(%src_slot_arg, 0, 0)] : index
+  %ds = index.assume %dst_slot_arg [range(%dst_slot_arg, 1, 1)] : index
+  %tok_id = kernel.workgroup.id<x> : index
+  %tok = index.assume %tok_id [lt(%tok_id, %tokens)] : index
+  %blk = kernel.workgroup.id<y> : index
+  %tid = kernel.workitem.id<x> : index
+  %c0 = index.constant 0 : index
+  %c64 = index.constant 64 : index
+  %cH = index.constant 96 : index
+  %off_b = index.mul %blk, %c64 : index
+  %c_raw = index.add %off_b, %tid : index
+  %in = index.cmp ult, %c_raw, %cH : index
+  scf.if %in {
+    %zero = index.constant 0 : offset
+    %bv = buffer.view %bank[%zero] : buffer -> view<8x[%tokens]x96x4xf32>
+    %dv = buffer.view %dst[%zero] : buffer -> view<8x[%tokens]x96x4xf32>
+    %v = vector.load %bv[%ss, %tok, %c_raw, %c0] : view<8x[%tokens]x96x4xf32> -> vector<4xf32>
+    vector.store %v, %dv[%ds, %tok, %c_raw, %c0] : vector<4xf32>, view<8x[%tokens]x96x4xf32>
+  }
+  kernel.return
+}

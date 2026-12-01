@@ -1,0 +1,30 @@
+{
+  "name": "strata_r9700",
+  "entry": "k_r9700_quant_f32_to_fp8_16",
+  "language": "loom",
+  "buffers": [
+    {
+      "name": "src",
+      "role": "input",
+      "shape": [1, 1],
+      "dtype": "float32"
+    },
+    {
+      "name": "dst_fp8",
+      "role": "output",
+      "shape": [1, 1],
+      "dtype": "uint8"
+    },
+    {
+      "name": "dst_d16",
+      "role": "output",
+      "shape": [1, 1],
+      "dtype": "float32"
+    }
+  ],
+  "launch": {
+    "grid": 1,
+    "block": 256,
+    "warp": 32
+  }
+}

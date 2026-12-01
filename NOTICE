@@ -1,0 +1,62 @@
+NOTICE
+
+Verified Kernels — Lean proofs of GPU kernel properties over Loom IR, with a
+pinned, re-checkable verifier patch. A research project by 17 of 12 Research.
+
+Split license (see LICENSE):
+
+  * Code (MIT): `WaveTheorem/` (including `WaveTheorem.lean`),
+    `ConfigSearch.lean`, `Selftest.lean`, `python/`, `scripts/`, `tests/`,
+    `rules/`, `schemas/`, `Makefile`, `lakefile.toml`, the `.loom` kernel
+    sources and the JSON contracts/fixtures/manifests under `kernels/` and
+    `fixtures/`, `third_party/lark-patch/` (the patch), and the `.lean`
+    proof/spec files under `kernels/`.
+
+  * Prose (CC BY 4.0): `README.md`, `AGENTS.md`, `THEOREMS.md`, `docs/*`, and
+    the `README.md` / `NOTES.md` files under `kernels/`.
+
+Third-party verifier — `third_party/lark-patch/`:
+
+  `lark-loom-v0.patch` is a PATCH, not a fork, against `harsh-nod/lark`
+  (MIT, copyright Harsh), pinned at commit
+  `0911ad6ec09aea6bc9dd37ae4526165a531e62c1`
+  (`third_party/lark-patch/BASE_COMMIT`). The patch adds a Loom IR front end
+  and thirteen new Lean modules to that verifier. It is applied to a pristine
+  checkout; it is not merged and not redistributed together with the
+  verifier. The patched verifier checkout is not distributed with this
+  repository: `make deps` clones `https://github.com/harsh-nod/lark.git` at
+  the pinned commit and applies the patch.
+
+Certificates under `kernels/*/certificates/`:
+
+  The `lark/` certificate directories (`report.json`, `Main.lean`,
+  `task.json`, `lakefile.toml`, ...) are DERIVED REPRESENTATIONS produced by
+  that verifier (harsh-nod/lark + this patch) from the `.loom` sources in the
+  same package. They are representations of bounded instances (reduced
+  geometries where the package states so), not claims about a compiled
+  binary. Recheck them offline with `make verify`. The upstream verifier's
+  own license (MIT) covers its tooling; the derived files here carry the
+  representation of the named instances.
+
+Model weights:
+
+  No model weights are distributed in this repository. The `.loom` kernel
+  sources under `kernels/` are extracted from a program of a separate model
+  project; only kernel sources, contracts, fixtures and derived certificates
+  are carried here.
+
+Third-party research artefacts:
+
+  `kernels/strata-r9700/evidence/` contains third-party code objects and C++
+  headers reproduced for study and citation only (see
+  `docs/27-R9700-KERNEL-SOURCES.md` and the per-file provenance notes). They
+  are research evidence: nothing from them is imported into this build, no
+  code object is copied into any kernel source, and no library is linked.
+
+Redaction:
+
+  This tree is a redacted copy of a larger internal project. Machine
+  hostnames, private IPs, GPU PCI serials and BDFs, absolute home paths and
+  agent-config paths are replaced with bracketed placeholders (see the
+  header of `scripts/check-redacted.sh`, which fails the gate if any
+  original form is reintroduced).

@@ -1,0 +1,5 @@
+{
+  "origin": "Niko1221/Strata release v0.2.23, tag 4560d03793482ef367294cfbd86a4df8d5679e72 (published 2026-11-27). The gfx1201 code object was shipped in the strata-inkling 0.1.70 engine package (BUILD.json source f-0221-rc1 d8d4c2d16f6e, not in the public repository); the tag is the closest published source, not a byte-exact match. Reverse-engineering harvest: [project-home]/projects/kernel-rea (source tree, code object, inventory, manifest). Intake and records: kernel lane, WP-070, 2026-11-28.",
+  "author": "Strata contributors (Niko1221 et al.) for the engine and code object; kernel lane (lean-kernel) for the intake records and the WaveTheorem.Campaign.StrataR9700 module",
+  "license": "MIT (upstream engine, licence file sha256 949b9b0aada7476006469e58ee4ffb0e0f68c2d9137e90a356757b61a09d37f0); intake records and Lean module are part of the lean-kernel project"
+}

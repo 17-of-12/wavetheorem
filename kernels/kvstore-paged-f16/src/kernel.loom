@@ -1,0 +1,181 @@
+func.def inline @g_kv_offset(%origins: buffer, %row: index, %position: index, %blocks: index, %plane: index, %pool: index) -> (offset) {
+  %c1 = index.constant 1 : index
+  %c16 = index.constant 16 : index
+  %record_stride = index.constant 40 : offset
+  %position_bytes = index.constant 2048 : offset
+  %bounded_row = index.assume %row [range(%row, 0, 2147483646)] : index
+  %bounded_position = index.assume %position [range(%position, 0, 1048575)] : index
+  %record_offset = index.scale %bounded_row, %record_stride : index, offset -> offset
+  %records = buffer.view %origins[%record_offset] : buffer -> view<5xi64>
+  %map64 = view.load %records[4] : view<5xi64> -> i64
+  %map_bound = scalar.assume %map64 [range(%map64, 0, 9223372036854775807)] : i64
+  %map_origin = index.cast %map_bound : i64 to offset
+  %page_value = index.div %bounded_position, %c16 : index
+  %last = index.sub %blocks, %c1 : index
+  %page = index.assume %page_value [range(%page_value, 0, %last), lt(%page_value, %blocks)] : index
+  %map = buffer.view %origins[%map_origin] : buffer -> view<[%blocks]xi32>
+  %physical32 = view.load %map[%page] : view<[%blocks]xi32> -> i32
+  %bounded_physical = scalar.assume %physical32 [range(%physical32, 0, 134217727)] : i32
+  %physical = index.cast %bounded_physical : i32 to index
+  %page_base = index.mul %physical, %c16 : index
+  %within = index.rem %bounded_position, %c16 : index
+  %slot = index.add %page_base, %within : index
+  %plane_slot = index.madd %plane, %pool, %slot : index
+  %bytes = index.scale %plane_slot, %position_bytes : index, offset -> offset
+  func.return %bytes : offset
+}
+
+func.def inline @g_kv_offset8(%origins: buffer, %row: index, %position: index, %blocks: index, %plane: index, %pool: index) -> (offset) {
+  %c1 = index.constant 1 : index
+  %c16 = index.constant 16 : index
+  %record_stride = index.constant 40 : offset
+  %position_bytes = index.constant 1024 : offset
+  %bounded_row = index.assume %row [range(%row, 0, 2147483646)] : index
+  %bounded_position = index.assume %position [range(%position, 0, 1048575)] : index
+  %record_offset = index.scale %bounded_row, %record_stride : index, offset -> offset
+  %records = buffer.view %origins[%record_offset] : buffer -> view<5xi64>
+  %map64 = view.load %records[4] : view<5xi64> -> i64
+  %map_bound = scalar.assume %map64 [range(%map64, 0, 9223372036854775807)] : i64
+  %map_origin = index.cast %map_bound : i64 to offset
+  %page_value = index.div %bounded_position, %c16 : index
+  %last = index.sub %blocks, %c1 : index
+  %page = index.assume %page_value [range(%page_value, 0, %last), lt(%page_value, %blocks)] : index
+  %map = buffer.view %origins[%map_origin] : buffer -> view<[%blocks]xi32>
+  %physical32 = view.load %map[%page] : view<[%blocks]xi32> -> i32
+  %bounded_physical = scalar.assume %physical32 [range(%physical32, 0, 134217727)] : i32
+  %physical = index.cast %bounded_physical : i32 to index
+  %page_base = index.mul %physical, %c16 : index
+  %within = index.rem %bounded_position, %c16 : index
+  %slot = index.add %page_base, %within : index
+  %plane_slot = index.madd %plane, %pool, %slot : index
+  %bytes = index.scale %plane_slot, %position_bytes : index, offset -> offset
+  func.return %bytes : offset
+}
+kernel.def export("g_dsp_kv_store_paged") @g_dsp_kv_store_paged(%tokens: index) {
+  %c1 = index.constant 1 : index
+  %c256 = index.constant 256 : index
+  kernel.launch.config workgroups(%tokens, %c1, %c1) workgroup_size(%c256, %c1, %c1) : index
+} launch(%tokens_arg: index, %context_arg: index, %pool_arg: index, %k_in: buffer, %v_in: buffer, %knorm: buffer, %info: buffer, %origins: buffer, %arena: buffer) {
+  %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
+  %context = index.assume %context_arg [range(%context_arg, 1, 1048576)] : index
+  %pool = index.assume %pool_arg [range(%pool_arg, 1, 2147483584)] : index
+  %tok_id = kernel.workgroup.id<x> : index
+  %tok = index.assume %tok_id [lt(%tok_id, %tokens)] : index
+  %kh_raw = kernel.subgroup.id : index
+  %kh = index.assume %kh_raw [range(%kh_raw, 0, 7)] : index
+  %lane_raw = kernel.subgroup.lane.id : index
+  %lane = index.assume %lane_raw [range(%lane_raw, 0, 31)] : index
+  %zero = index.constant 0 : offset
+  %c0 = index.constant 0 : index
+  %c1 = index.constant 1 : index
+  %c15 = index.constant 15 : index
+  %c16 = index.constant 16 : index
+  %c0_i32 = scalar.constant 0 : i32
+  %iv = buffer.view %info[%zero] : buffer -> view<[%tokens]x4xi32>
+  %live32 = view.load %iv[%tok, 2] : view<[%tokens]x4xi32> -> i32
+  %live = scalar.cmpi ne, %live32, %c0_i32 : i32
+  scf.if %live {
+    %row32 = view.load %iv[%tok, 0] : view<[%tokens]x4xi32> -> i32
+    %pos32 = view.load %iv[%tok, 1] : view<[%tokens]x4xi32> -> i32
+    %row_b = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
+    %pos_b = scalar.assume %pos32 [range(%pos32, 0, 1048575)] : i32
+    %row = index.cast %row_b : i32 to index
+    %pos = index.cast %pos_b : i32 to index
+    %padded = index.add %context, %c15 : index
+    %blocks = index.div %padded, %c16 : index
+    %pos_bytes = index.constant 2048 : offset
+    %plane_stride = index.scale %pool, %pos_bytes : index, offset -> offset
+    %ko = func.call @g_kv_offset(%origins, %row, %pos, %blocks, %c0, %pool) : (buffer, index, index, index, index, index) -> (offset)
+    %vo = index.add %ko, %plane_stride : offset
+    %kv_src = buffer.view %k_in[%zero] : buffer -> view<[%tokens]x8x128xf32>
+    %vv_src = buffer.view %v_in[%zero] : buffer -> view<[%tokens]x8x128xf32>
+    %knv = buffer.view %knorm[%zero] : buffer -> view<128xf32>
+    %c32 = index.constant 32 : index
+    %c64 = index.constant 64 : index
+    %c96 = index.constant 96 : index
+    %i0 = index.assume %lane [range(%lane, 0, 31)] : index
+    %i0h_v = index.add %lane, %c64 : index
+    %i0h = index.assume %i0h_v [range(%i0h_v, 64, 95)] : index
+    %i1_v = index.add %lane, %c32 : index
+    %i1 = index.assume %i1_v [range(%i1_v, 32, 63)] : index
+    %i1h_v = index.add %lane, %c96 : index
+    %i1h = index.assume %i1h_v [range(%i1h_v, 96, 127)] : index
+    %x0 = view.load %kv_src[%tok, %kh, %i0] : view<[%tokens]x8x128xf32> -> f32
+    %x0h = view.load %kv_src[%tok, %kh, %i0h] : view<[%tokens]x8x128xf32> -> f32
+    %x1 = view.load %kv_src[%tok, %kh, %i1] : view<[%tokens]x8x128xf32> -> f32
+    %x1h = view.load %kv_src[%tok, %kh, %i1h] : view<[%tokens]x8x128xf32> -> f32
+    %q0 = scalar.mulf %x0, %x0 : f32
+    %q1 = scalar.fmaf %x0h, %x0h, %q0 : f32
+    %q2 = scalar.fmaf %x1, %x1, %q1 : f32
+    %q3 = scalar.fmaf %x1h, %x1h, %q2 : f32
+    %ssq = kernel.subgroup.reduce<addf> %q3 : f32
+    %inv_d = scalar.constant 0.0078125 : f32
+    %msq = scalar.mulf %ssq, %inv_d : f32
+    %eps_r = scalar.constant 9.999999974752427e-07 : f32
+    %st_r = scalar.addf %msq, %eps_r : f32
+    %ir = scalar.rsqrtf %st_r : f32
+    %w0 = view.load %knv[%i0] : view<128xf32> -> f32
+    %w0h = view.load %knv[%i0h] : view<128xf32> -> f32
+    %w1 = view.load %knv[%i1] : view<128xf32> -> f32
+    %w1h = view.load %knv[%i1h] : view<128xf32> -> f32
+    %s0_a = scalar.mulf %x0, %ir : f32
+    %s0 = scalar.mulf %s0_a, %w0 : f32
+    %s0h_a = scalar.mulf %x0h, %ir : f32
+    %s0h = scalar.mulf %s0h_a, %w0h : f32
+    %s1_a = scalar.mulf %x1, %ir : f32
+    %s1 = scalar.mulf %s1_a, %w1 : f32
+    %s1h_a = scalar.mulf %x1h, %ir : f32
+    %s1h = scalar.mulf %s1h_a, %w1h : f32
+    %pos_f = scalar.sitofp %pos32 : i32 to f32
+    %ln_st = scalar.constant -0.21586735246819178 : f32
+    %p0_i = index.cast %i0 : index to i32
+    %p0_f = scalar.uitofp %p0_i : i32 to f32
+    %lf0 = scalar.mulf %p0_f, %ln_st : f32
+    %fr0 = scalar.expf<afn> %lf0 : f32
+    %an0 = scalar.mulf %pos_f, %fr0 : f32
+    %sn0 = scalar.sinf<afn> %an0 : f32
+    %cs0 = scalar.cosf<afn> %an0 : f32
+    %t0a = scalar.mulf %s0, %cs0 : f32
+    %t0b = scalar.mulf %s0h, %sn0 : f32
+    %kv0 = scalar.subf %t0a, %t0b : f32
+    %t0c = scalar.mulf %s0h, %cs0 : f32
+    %t0d = scalar.mulf %s0, %sn0 : f32
+    %kv0h = scalar.addf %t0c, %t0d : f32
+    %p1_i = index.cast %i1 : index to i32
+    %p1_f = scalar.uitofp %p1_i : i32 to f32
+    %lf1 = scalar.mulf %p1_f, %ln_st : f32
+    %fr1 = scalar.expf<afn> %lf1 : f32
+    %an1 = scalar.mulf %pos_f, %fr1 : f32
+    %sn1 = scalar.sinf<afn> %an1 : f32
+    %cs1 = scalar.cosf<afn> %an1 : f32
+    %t1a = scalar.mulf %s1, %cs1 : f32
+    %t1b = scalar.mulf %s1h, %sn1 : f32
+    %kv1 = scalar.subf %t1a, %t1b : f32
+    %t1c = scalar.mulf %s1h, %cs1 : f32
+    %t1d = scalar.mulf %s1, %sn1 : f32
+    %kv1h = scalar.addf %t1c, %t1d : f32
+    %k0h16 = scalar.fptrunc %kv0 : f32 to f16
+    %k0hh16 = scalar.fptrunc %kv0h : f32 to f16
+    %k1h16 = scalar.fptrunc %kv1 : f32 to f16
+    %k1hh16 = scalar.fptrunc %kv1h : f32 to f16
+    %kd = buffer.view %arena[%ko] : buffer -> view<8x128xf16>
+    view.store %k0h16, %kd[%kh, %i0] : f16, view<8x128xf16>
+    view.store %k0hh16, %kd[%kh, %i0h] : f16, view<8x128xf16>
+    view.store %k1h16, %kd[%kh, %i1] : f16, view<8x128xf16>
+    view.store %k1hh16, %kd[%kh, %i1h] : f16, view<8x128xf16>
+    %v0 = view.load %vv_src[%tok, %kh, %i0] : view<[%tokens]x8x128xf32> -> f32
+    %v0h = view.load %vv_src[%tok, %kh, %i0h] : view<[%tokens]x8x128xf32> -> f32
+    %v1 = view.load %vv_src[%tok, %kh, %i1] : view<[%tokens]x8x128xf32> -> f32
+    %v1h = view.load %vv_src[%tok, %kh, %i1h] : view<[%tokens]x8x128xf32> -> f32
+    %vh0 = scalar.fptrunc %v0 : f32 to f16
+    %vh0h = scalar.fptrunc %v0h : f32 to f16
+    %vh1 = scalar.fptrunc %v1 : f32 to f16
+    %vh1h = scalar.fptrunc %v1h : f32 to f16
+    %vd = buffer.view %arena[%vo] : buffer -> view<8x128xf16>
+    view.store %vh0, %vd[%kh, %i0] : f16, view<8x128xf16>
+    view.store %vh0h, %vd[%kh, %i0h] : f16, view<8x128xf16>
+    view.store %vh1, %vd[%kh, %i1] : f16, view<8x128xf16>
+    view.store %vh1h, %vd[%kh, %i1h] : f16, view<8x128xf16>
+  }
+  kernel.return
+}

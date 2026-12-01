@@ -1,0 +1,34 @@
+{
+  "name": "ink_slot_copy",
+  "entry": "g_ink_slot_copy",
+  "language": "loom",
+  "buffers": [
+    {
+      "name": "bank",
+      "role": "input",
+      "shape": [
+        8,
+        1,
+        96,
+        4
+      ],
+      "dtype": "float32"
+    },
+    {
+      "name": "dst",
+      "role": "output",
+      "shape": [
+        8,
+        1,
+        96,
+        4
+      ],
+      "dtype": "float32"
+    }
+  ],
+  "launch": {
+    "grid": 3,
+    "block": 64,
+    "warp": 32
+  }
+}

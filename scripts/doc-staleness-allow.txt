@@ -1,0 +1,10 @@
+# doc-staleness-allow.txt — narrow path exemptions for the release tree.
+#
+# One line per path: `path # reason`. A single path, never a glob or a
+# directory. Every entry here is a doc citation of an artefact that is
+# deliberately not distributed in this release tree; the exemption is the
+# record of that decision.
+
+# pi agent config files of the parent project (docs/21); not distributed here
+deepseek-investigator.md # pi agent config file (parent project); not distributed in this release
+deepseek-implement.md # pi agent config file (parent project); not distributed in this release

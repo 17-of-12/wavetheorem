@@ -1,0 +1,9 @@
+{
+  "origin": "[project-home]/projects/inkling/work/kernels/g_ink_attention_flash2_ts2_rdna4.loom",
+  "origin_sha256": "e7ce63eff482e9f909203026a7f3e0c57ceecee0b0bb74c44a5550a16a9ed647",
+  "extracted_from": "llm.loom (gfx1201 twin generator, twin-manifest.json)",
+  "author": "Inkling kernel campaign",
+  "license": "unset - resolve before publication",
+  "copied": "2026-11-24",
+  "note": "queue item Q3 (docs/15): intake report only, no proof attempted"
+}

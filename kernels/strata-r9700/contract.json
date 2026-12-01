@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "contract_id": "strata-r9700-harvest-v1",
+  "kernel": {
+    "symbol": "k_r9700_quant_f32_to_fp8_16",
+    "target": "gfx1201",
+    "code_object_sha256": "63b8bf45b3014753a0c8bb19cbebcc7e4377427946ac402339f93f3e57b9c247",
+    "source_revision": "Niko1221/Strata v0.2.23 (tag 4560d03793482ef367294cfbd86a4df8d5679e72); the shipped engine binary was built from f-0221-rc1 d8d4c2d16f6e, a commit not in the public repository (evidence/source-manifest.json)",
+    "wave_size": 32,
+    "notes": "Harvest contract for the R9700 code object Strata v0.2.23 ships as strata-inkling 0.1.70. The named symbol is one representative __global__ kernel of the object; its source slice is src/kernel.loom (lines 421-443 of engine/src/inkling2/hip/ink_hip_r9700_fp8.hip.h in the tag). The package-level resource record covers all 378 kernel entries of the object. The kernel is HIP C++, not Loom IR: the Reader refuses it, so the machine obligations below stay not_attempted until a Loom IR rendering or hand translation exists (docs/27: harvest, do not port; a hand translation is hand_reconstructed at best)."
+  },
+  "support_domain": {
+    "shapes": [
+      {
+        "name": "sf4_moe_quant",
+        "constraints": {
+          "block_threads": 256,
+          "elements_per_thread": 4,
+          "fp8_format": "E4M3FN",
+          "scale_max": 448
+        }
+      }
+    ]
+  },
+  "obligations": [
+    "bounds_in_allocation",
+    "numerical_error_bound",
+    "race_freedom"
+  ],
+  "numerical_contract": {
+    "kind": "error_bound",
+    "notes": "Per-16-block FP8 E4M3FN quantisation with row scale am/448: the quantised value is within half a quantisation step of the original, i.e. |x - dequant(quant(x))| <= (am/448)/2 for |x| <= am. No claim is made that the shipped kernel achieves this; it is the property the obligations would assert once the kernel is admissible."
+  }
+}

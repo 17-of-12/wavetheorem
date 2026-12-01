@@ -1,0 +1,35 @@
+{
+    "ref": "leanprover/lean4:v4.36.0",
+    "ref_kind": "git tag, lightweight (tag points directly at a commit)",
+    "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    "resolved": "2026-11-27",
+    "resolution_source": "https://api.github.com/repos/leanprover/lean4/git/refs/tags/v4.36.0 (object.type=commit)",
+    "cross_check": "lean --version reports 'commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9'; leanexport metadata githash agrees",
+    "release": {
+        "tag": "v4.36.0",
+        "published": "2026-11-16T15:45:27Z",
+        "name": "lean-4.36.0-linux.tar.zst",
+        "url": "https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst",
+        "size": 607649028,
+        "sha256": "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb"
+    },
+    "binaries": {
+        "note": "sha256 of each binary, verified byte-identical between the release tarball above and the elan-installed toolchain on 2026-11-27. nanoda_bin/leanexport/lean4lean/con-leche/con-ron are the independent checker stack the CPU gate now depends on (docs/18, docs/31 item 2).",
+        "lean": "db7f559d05795e7af52e42bc966c90240a39dcb9712161c54c97afa546e20c00",
+        "nanoda_bin": "8241c5e6baa29490aa118d382f97961b208ae730fdb96545c2abed74c9ece5a8",
+        "leanexport": "8298d4412a1f8986b5dbfd1d9925211778d8d320fc47b72040c8fdfdd5b603d5",
+        "lean4lean": "baaec030a70c78562ced2c75866ab0d2410e81ce680b835179ed16570ad5ef97",
+        "con-leche": "a6380d68b4fb364189821dd4692569c11536de0a1e3aaefea06028c0d67bb193",
+        "con-ron": "4e5616d94374cae37324dad2594f6230c2bb2297240249fc78ff508f3bc5acef"
+    },
+    "protected": [
+        "what the v4.36.0 ref resolves to (a moved tag changes kernel and elaboration under our certificates)",
+        "the exact bytes of the lean kernel and of the independent checkers the gate runs"
+    ],
+    "not_protected": [
+        "the oleans of our own modules (content-addressed by lake, but rebuilt under a new toolchain)",
+        "upstream moves of the v4.36.0-rc* refs (different refs; only the release tag is pinned here)",
+        "the tmp/lark verifier tree, which pins its own ref (leanprover/lean4:v4.19.0)",
+        "a future Lean release: pinning this ref does not stop us upgrading, it only stops silent drift of the ref we use"
+    ]
+}

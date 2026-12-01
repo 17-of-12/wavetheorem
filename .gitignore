@@ -1,0 +1,8 @@
+# Verified Kernels release tree
+.lake/
+tmp/
+__pycache__/
+*.pyc
+.venv-lark/
+third_party/lark/
+.pytest_cache/
