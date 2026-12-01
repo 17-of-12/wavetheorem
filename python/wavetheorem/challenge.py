@@ -482,11 +482,7 @@ def check_package(pkg_dir: Path, ctx_cache: dict[str, Context]) -> PackageResult
                 check_purity(challenge.read_text(), ns)
                 ctx = _package_context_for_challenge(pkg_dir, challenge)
                 _run_lake_build(ctx)
-                # a fresh clone has no tmp/ (it is gitignored), so mkdtemp(dir=...) raised
-                # FileNotFoundError and the whole CI gate died on its first package. Create it.
-                (ROOT / "tmp").mkdir(parents=True, exist_ok=True)
-                (ROOT / "tmp").mkdir(parents=True, exist_ok=True)
-        scratch = Path(tempfile.mkdtemp(prefix=f"challenge-{pkg}-", dir=ROOT / "tmp"))
+                scratch = _challenge_scratch(pkg)
                 rc, out = _run_lean([str(challenge)], ctx.cwd, f"challenge elaboration of {pkg}")
                 if rc != 0 or "error:" in out:
                     res.status, res.code = "FAIL", "CHALLENGE_PARSE"
@@ -524,7 +520,7 @@ def check_package(pkg_dir: Path, ctx_cache: dict[str, Context]) -> PackageResult
             res.theorems = theorems
             return res
 
-        scratch = Path(tempfile.mkdtemp(prefix=f"challenge-{pkg}-", dir=ROOT / "tmp"))
+        scratch = _challenge_scratch(pkg)
         for thm in theorems:
             _check_proven(ctx, thm, scratch)
         rc, out = _run_lean([str(challenge_file)], ctx.cwd, f"challenge elaboration of {pkg}")
@@ -567,6 +563,17 @@ def check_package(pkg_dir: Path, ctx_cache: dict[str, Context]) -> PackageResult
         res.code = f.code
         res.detail = f.detail
         return res
+
+
+def _challenge_scratch(pkg):
+    """A scratch directory under tmp/, created on demand.
+
+    A fresh clone has no tmp/ (it is gitignored), so mkdtemp(dir=ROOT/'tmp') raised
+    FileNotFoundError and the CI gate died on its first package. The working tree always had a
+    tmp/ with other things in it, which is exactly why this only ever failed in CI.
+    """
+    (ROOT / "tmp").mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix=f"challenge-{pkg}-", dir=ROOT / "tmp"))
 
 
 def _package_context_for_challenge(pkg_dir: Path, challenge_file: Path) -> Context:

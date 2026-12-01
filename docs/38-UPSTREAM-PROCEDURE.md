@@ -64,7 +64,7 @@ case-insensitively for host names). The placeholder vocabulary is defined in the
    **GitHub App** that can push: `Pragma-17of12` (App ID `5922290`, installation `185802080`, org
    `17-of-12`, installation scope *all repositories*, permissions include `contents:write` and
    `workflows:write`), with its key at `[user-home]/.config/fleet-filter/pragma-17of12.pem`
-   (mode 0600). Facts as recorded in `~/projects/fleet-filter/gh.md`.
+   (mode 0600). Facts as recorded in `[project-home]/projects/fleet-filter/gh.md`.
 
    `scripts/mint-gh-token.sh` mints a one-hour installation token to stdout. Keep it in the
    environment and let a credential helper read it, so it never lands on a command line:
