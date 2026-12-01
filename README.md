@@ -259,6 +259,30 @@ The README is the door; the reasoning is in `docs/`.
 | what previous agents found confusing | [`docs/21-AGENT-FEEDBACK.md`](docs/21-AGENT-FEEDBACK.md) |
 | what is next, and what was decided | [`docs/03-BACKLOG.md`](docs/03-BACKLOG.md), [`docs/04-DECISIONS.md`](docs/04-DECISIONS.md) |
 
+## Where things live
+
+This repository holds the proofs, the kernel packages, and the gate that checks them. The
+kernels themselves are not this project's sources: they are the attention split/combine,
+paged KV store and slot-copy kernels of a long-context LLM inference program, and that
+program's Loom source, its build chain and its campaign windows live in a separate model
+programme, published as its own public repository. The hardware measurements that qualify
+the optimized programs — throughput, capacity, numerical quality, deployment records — live
+in another public repository, loom-optimized; nothing in this repository is asserted on the
+strength of a number, and the numbers the programme as a whole publishes come from that
+measurement record.
+
+| if you are looking for | it lives |
+| :--- | :--- |
+| a statement, its proof, and its axiom footprint | `WaveTheorem/` and `THEOREMS.md` |
+| a kernel package: contract, source slice, certificate, claim manifest | `kernels/<package>/` |
+| the trust vocabulary and the rules that admit a kernel | `docs/02-TRUST.md`, `docs/14-KERNEL-INTAKE.md` |
+| the kernel's Loom source and the build that produced a program | the model programme (separate public repository) |
+| a measurement of a deployed program, with its verdict | loom-optimized (separate public repository) |
+| whether a printed number in this README matches its evidence | `gate/` — the research-gate manifest and its registries |
+
+Both "separate repository" rows name public projects, not locations; no path in this
+section points outside this repository.
+
 ## Contributing
 
 The ground rules live in [`docs/02-TRUST.md`](docs/02-TRUST.md) and the backlog:
