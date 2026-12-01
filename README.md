@@ -1,4 +1,4 @@
-# Verified Kernels
+# Wave Theorem
 
 **Lean proofs of GPU kernel properties over Loom IR, with a pinned, recheckable verifier patch — every claim labelled, every gate reproducible from this tree.**
 
@@ -68,7 +68,7 @@ self-contained release:
 ## First five minutes
 
 ```bash
-git clone <this repo> && cd verified-kernels
+git clone <this repo> && cd wave-theorem
 make deps     # elan (if missing) + BOTH Lean toolchains + pinned LARK
               # clone at BASE_COMMIT + patch applied + lark-CLI venv
 make          # = make build + make gate

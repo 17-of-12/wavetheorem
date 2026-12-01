@@ -1,4 +1,4 @@
-# Verified Kernels — release Makefile
+# Wave Theorem — release Makefile
 #
 # Four commands (see README "First five minutes"):
 #

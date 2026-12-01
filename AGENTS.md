@@ -108,7 +108,7 @@ QUAL=[user-home]/rocjitsu-[emulator-host] bash [project-home]/projects/lean-kern
 cd <this repository> && ./scripts/cpu-only-check.sh
 
 # e) one Lean module, with its axiom footprint (verifier tree, 4.19)
-cd [project-home]/projects/verified-kernels/third_party/lark/lean && lake build Lark.<Module>
+cd [project-home]/projects/wave-theorem/third_party/lark/lean && lake build Lark.<Module>
 ```
 
 ## 4. Facts you would otherwise spend turns grepping for
