@@ -2,6 +2,22 @@
 # Everything that must work on a machine with no usable ROCm device.
 # Suitable as a pre-commit hook or a CI gate.
 #
+# OUTCOME VOCABULARY (2026-12-02 review): the gate no longer prints a bare
+# "OK". It ends with exactly one verdict line and a machine-readable receipt:
+#   PASS_FULL    every section ran and passed (nothing skipped).
+#   PASS_PUBLIC  every section the public tree supports ran and passed; the
+#                skipped set is non-empty but consists only of checks whose
+#                dependency is inherently absent from this release tree
+#                (verifier-port, the inkling sibling, optional python deps) or
+#                is a `make deps` artifact in a tree where `make deps` has not
+#                been run. The skipped set is named in the receipt.
+#   PASS_PARTIAL every section that ran passed, but a check whose dependency
+#                should be present in this environment (a `make deps` artifact
+#                in a tree that HAS the pinned checkout) was skipped. Named.
+#   FAIL         a section ran and failed (the gate exits non-zero).
+# The receipt (default tmp/gate-receipt.json, override with GATE_RECEIPT=...)
+# names every section, its status (PASS/SKIP/FAIL), and its reason.
+#
 # Run-scoped logs (trap 36): every section that writes a log writes to a fresh
 # mktemp -d directory created here, never to a fixed /tmp path or a fixed
 # repo scratch dir. A fixed path is how a previous session's log surfaced as a
@@ -16,6 +32,7 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.elan/bin:$PATH"
 
 GATE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/cpu-only-gate.XXXXXX")" || exit 1
+export GATE_TMP
 echo "run-scoped gate dir: $GATE_TMP (kept for inspection; sections log here, nowhere else)"
 
 # Fail closed on a section that ran but left no log (trap 36): a missing or
@@ -24,46 +41,142 @@ require_log() {
   [ -s "$1" ] || { echo "SECTION LOG MISSING: $1 (section ran but wrote nothing)"; exit 1; }
 }
 
-echo "== toolchain hash pin (ref -> commit + binary hashes) =="
-./scripts/toolchain-pin-check.sh
+command -v lake >/dev/null 2>&1 || { echo "lake not found; install elan and run `make deps` first"; exit 1; }
 
-echo "== clean build (includes the axiom audit) =="
-lake build 2>&1 | tail -3
-if lake build 2>&1 | grep -q "AUDIT FAIL"; then
-  echo "axiom audit failed"; exit 1
+LARK=third_party/lark
+[ -d "$LARK/.git" ] || LARK=tmp/lark
+# A tree WITHOUT the pinned checkout is a "public tree" (`make deps` not run):
+# its make-deps-dependent skips are expected (PASS_PUBLIC), not a defect.
+PUBLIC_TREE=0
+[ -d "$LARK/.git" ] || PUBLIC_TREE=1
+
+# Absolute venv path: the test invocation does `cd "$LARK"` first, and a
+# relative path would no longer resolve from there.
+if [ -x "$(pwd)/.venv-lark/bin/python" ]; then
+  VENV="$(pwd)/.venv-lark/bin/python"
+elif [ -x "$(pwd)/tmp/venv-lark/bin/python" ]; then
+  VENV="$(pwd)/tmp/venv-lark/bin/python"
+else
+  VENV=
 fi
+export LARK VENV
 
-# --- campaign KV port on the verifier's 4.19 toolchain (docs/37) -----------
-# Builds verifier-port/ (the checked-in port of the campaign KV chain) on
-# Lean 4.19 and asserts the axioms of pageAddress_inj / kvBytes_inj /
-# fp8Row_cover / LarkIndirect.UniqueWriter_of_pageTable are within
-# [propext, Classical.choice, Quot.sound] with no sorryAx. Prints one line
-# (PASS / SKIP / FAIL); SKIP when the 4.19 toolchain or the pinned checkout
-# is absent - it never downloads a toolchain.
-echo "== campaign KV port on Lean 4.19 (verifier-port) =="
-# TMPDIR steers this script's mktemp audit file into the run-scoped dir.
-TMPDIR="$GATE_TMP" ./scripts/campaign-419-check.sh
+# research-gate (the publication gate, gate/update_gate.py + gate/registries):
+# a pinned sibling checkout of this tree, overridable for CI/elsewhere.
+RGATE="${RESEARCH_GATE_DIR:-$(cd "$(dirname "$0")/../.." && pwd)/research-gate}"
 
-echo "== certificate fixtures =="
-./.lake/build/bin/wavetheorem-selftest
+# ---------------------------------------------------------------------------
+# Section tracking + JSON receipt
+# ---------------------------------------------------------------------------
+RECEIPT=${GATE_RECEIPT:-"$(pwd)/tmp/gate-receipt.json"}
+export RECEIPT
+REC=()
+VERDICT="FAIL"
+record() { REC+=("$1"$'\t'"$2"$'\t'"$3"$'\t'"$4"); }   # name, kind, status, reason
+write_receipt() {
+  mkdir -p "$(dirname "$RECEIPT")" 2>/dev/null || true
+  {
+    echo "{"
+    printf '  "verdict": "%s",\n' "$VERDICT"
+    printf '  "schema": "gate-receipt/1",\n'
+    printf '  "timestamp": "%s",\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    printf '  "public_tree": %s,\n' "$PUBLIC_TREE"
+    printf '  "skipped": ['
+    local first=1 r name kind status reason
+    for r in "${REC[@]}"; do
+      IFS=$'\t' read -r name kind status reason <<< "$r"
+      [ "$status" = "SKIP" ] || continue
+      [ $first -eq 1 ] || printf ', '
+      first=0
+      printf '"%s"' "$name"
+    done
+    printf '],\n'
+    printf '  "sections": [\n'
+    first=1
+    for r in "${REC[@]}"; do
+      IFS=$'\t' read -r name kind status reason <<< "$r"
+      [ $first -eq 1 ] || printf ',\n'
+      first=0
+      printf '    {"name": "%s", "kind": "%s", "status": "%s", "reason": "%s"}' \
+        "$name" "$kind" "$status" "$reason"
+    done
+    printf '\n  ]\n'
+    printf '}\n'
+  } > "$RECEIPT"
+  echo "receipt: $RECEIPT"
+}
+trap 'write_receipt' EXIT
 
-echo "== rule registry agreement =="
-python3 python/wavetheorem/cli.py rules --check
+# run_section NAME KIND FUNCNAME -- run FUNCNAME, capture output + exit code.
+# A non-zero exit records FAIL and aborts the gate (the trap writes the receipt).
+run_section() {
+  local name=$1 kind=$2 func=$3 rc=0
+  # Run in a subshell (inherits set -e) so an unguarded failure is contained and
+  # reported as a section FAIL; stdout is NOT captured, so long sections stream.
+  ( "$func" ) || rc=$?
+  if [ $rc -eq 0 ]; then
+    record "$name" "$kind" "PASS" "ran and passed"
+  else
+    record "$name" "$kind" "FAIL" "exit $rc"
+    exit 1
+  fi
+}
+# skip_section NAME KIND REASON -- record an honest SKIP (dependency absent).
+skip_section() {
+  local name=$1 kind=$2 reason=$3
+  echo "SKIP [$kind]: $name -- $reason"
+  record "$name" "$kind" "SKIP" "$reason"
+}
 
-echo "== challenge comparator (docs/32) =="
-# Every package with a proved claim must carry a Challenge.lean restating the
-# proved theorems as unproved statements; a weakened statement is a named
-# failure (TYPE_MISMATCH), not a pass. Fail-closed, bounded at 300 s per Lean
-# invocation. The sabotage test that keeps this honest is tests/test_challenge.py.
-python3 python/wavetheorem/cli.py challenge
+echo "== CPU-only gate =="
 
-echo "== schema validity of fixtures =="
-python3 - <<'PY'
+# --- section bodies ---------------------------------------------------------
+sec_toolchain() {
+  echo "== toolchain hash pin (ref -> commit + binary hashes) =="
+  ./scripts/toolchain-pin-check.sh
+}
+sec_deploy_ledger() {
+  echo "== deployment ledger vs live (docs/34) =="
+  # The ledger is the only place a deployment hash is written down, and it also carries the
+  # LEDGER-SERVING anchor (unit drop-in, deploy-doc path + sha). Fails loudly when the host is
+  # reachable and contradicts the record; prints SKIP and passes when it is not, so the gate stays
+  # usable offline and in CI.
+  ./scripts/deploy-ledger-check.sh
+}
+
+sec_clean_build() {
+  echo "== clean build (includes the axiom audit) =="
+  lake build 2>&1 | tail -3
+  if lake build 2>&1 | grep -q "AUDIT FAIL"; then
+    echo "axiom audit failed"; exit 1
+  fi
+}
+sec_campaign_419() {
+  echo "== campaign KV port on Lean 4.19 (verifier-port) =="
+  # TMPDIR steers this script's mktemp audit file into the run-scoped dir.
+  TMPDIR="$GATE_TMP" ./scripts/campaign-419-check.sh
+}
+sec_cert_fixtures() {
+  echo "== certificate fixtures =="
+  ./.lake/build/bin/wavetheorem-selftest
+}
+sec_rule_registry() {
+  echo "== rule registry agreement =="
+  python3 python/wavetheorem/cli.py rules --check
+}
+sec_challenge() {
+  echo "== challenge comparator (docs/32) =="
+  # Every package with a proved claim must carry a Challenge.lean restating the
+  # proved theorems as unproved statements; a weakened statement is a named
+  # failure (TYPE_MISMATCH), not a pass. Fail-closed, bounded. The sabotage
+  # test that keeps this honest is tests/test_challenge.py.
+  python3 python/wavetheorem/cli.py challenge
+}
+sec_schema() {
+  echo "== schema validity of fixtures =="
+  python3 - <<'PY'
 import json, sys
-try:
-    from jsonschema import Draft7Validator
-except ImportError:
-    print("jsonschema missing; skipped"); sys.exit(0)
+from jsonschema import Draft7Validator
 pairs = [("fixtures/address-slice.kir.json", "schemas/kir.schema.json"),
          ("fixtures/address-slice.cert.json", "schemas/certificate.schema.json")]
 bad = 0
@@ -74,117 +187,81 @@ for doc, schema in pairs:
 print("schemas OK" if not bad else f"{bad} schema errors")
 sys.exit(1 if bad else 0)
 PY
-
-echo "== pytest suite =="
-python3 -m pytest tests -q 2>&1 | tail -20
-
-# --- deployment ledger vs live (docs/34) ---------------------------------------
-# The ledger is the only place a deployment hash is written down. When [gpu-host] is
-# reachable this verifies every "current" claim in the docs against the live
-# program and fails loudly on mismatch; when it is not (offline, CI, pre-commit)
-# it prints SKIP and passes, so the gate stays usable.
-./scripts/deploy-ledger-check.sh
-
-# --- documentation staleness (paths, deploy hashes, not-installed, pins) --------
-# Machine-checks the doc claims the ledger check does not cover: backticked path
-# claims (must exist in a known tree or be exempted in scripts/doc-staleness-allow.txt),
-# deployed-program hashes (must appear in docs/34), missing-command assertions
-# (re-verified with command -v; remote claims skip loudly), and toolchain/SDK
-# version claims (checked against the pin files; absent pin files skip loudly).
-# No network. --self-test first proves the gate fails on one injected false claim
-# per class, so a stale doc cannot pass through a broken gate.
-echo "== doc staleness gate (self-test, then the docs) =="
-./scripts/doc-staleness-check.sh --self-test
-./scripts/doc-staleness-check.sh
-
-echo "== all green (CPU only) =="
-
-# --- independent kernel (docs/31 item 2) -------------------------------------
-# The axiom audit and Lean's own kernel share a trust root; nanoda (Rust,
-# bundled in the pinned 4.36.0 toolchain) does not. Exports the audited
-# surface + transitive closure with leanexport, re-checks it with nanoda,
-# and runs a sabotage control (substituted proof term must be refused).
-echo "== independent kernel check (nanoda) =="
-# Work dir is run-scoped (trap 36): a stale tmp/nanoda-gate from a previous
-# session must never be read by this run.
-NANODA_GATE_WORK="$GATE_TMP/nanoda" ./scripts/nanoda-check.sh
-require_log "$GATE_TMP/nanoda/export.ndjson"
-require_log "$GATE_TMP/nanoda/nanoda.out"
-require_log "$GATE_TMP/nanoda/nanoda-bad.out"
-
-# --- Loom reader (pinned upstream patch) -------------------------------------
-# Runs only when the pinned checkout and its venv are present; both are gitignored.
-LARK=[project-home]/tmp/lark
-VENV=[project-home]/tmp/venv-lark/bin/python
-if [ -x "$VENV" ] && [ -d "$LARK" ]; then
+}
+sec_pytest() {
+  echo "== pytest suite =="
+  # The suite's exit status must reach the gate: capture to a run-scoped log
+  # and branch on the real exit code (a `| tail` pipeline used to swallow a
+  # red suite and still green the gate).
+  pytest_log="$GATE_TMP/pytest.log"
+  if ! python3 -m pytest tests -q > "$pytest_log" 2>&1; then
+    tail -20 "$pytest_log"
+    echo "pytest suite FAILED (full log: $pytest_log)"
+    exit 1
+  fi
+  tail -3 "$pytest_log"
+}
+sec_doc_staleness() {
+  echo "== doc staleness gate (self-test, then the docs) =="
+  ./scripts/doc-staleness-check.sh --self-test
+  ./scripts/doc-staleness-check.sh
+}
+sec_theorem_index() {
+  echo "== theorem index (THEOREMS.md) =="
+  if ! ./scripts/theorem-index.sh --check; then
+    echo "theorem index FAILED"; exit 1
+  fi
+}
+sec_publication_gate() {
+  echo "== publication gate (research-gate: every README figure bound) =="
+  # The committed registries must still match their sources (update_gate runs
+  # in --check mode: regenerate to a temp dir, byte-compare), and the five
+  # layers must pass on the publication as committed.
+  python3 gate/update_gate.py --check
+  PYTHONPATH="$RGATE" python3 -m research_gate.cli check .
+}
+sec_redaction() {
+  echo "== redaction gate (zero residual) =="
+  if ! ./scripts/check-redacted.sh; then
+    echo "redaction gate FAILED"; exit 1
+  fi
+}
+sec_nanoda() {
+  echo "== independent kernel check (nanoda) =="
+  # Work dir is run-scoped (trap 36): a stale tmp/nanoda-gate from a previous
+  # session must never be read by this run.
+  NANODA_GATE_WORK="$GATE_TMP/nanoda" ./scripts/nanoda-check.sh
+  require_log "$GATE_TMP/nanoda/export.ndjson"
+  require_log "$GATE_TMP/nanoda/nanoda.out"
+  require_log "$GATE_TMP/nanoda/nanoda-bad.out"
+}
+sec_loom_reader() {
   echo "== Loom reader tests (upstream patch) =="
-  # The suite's exit status must reach the gate: piping to tail used to
-  # swallow a failing run (the 2026-11-28 audit: with LARK_LEAN unset and
-  # lean not on PATH, 6 tests errored and the gate stayed green).
   loom_out=$( cd "$LARK" && LARK_LEAN=$HOME/.elan/bin/lean "$VENV" -m unittest tests.test_loom 2>&1 ) \
     || { printf '%s\n' "$loom_out" | tail -15; echo "Loom reader tests FAILED"; exit 1; }
   printf '%s\n' "$loom_out" | tail -3
-  if [ -x "$(dirname "$VENV")/lark" ]; then
-    echo "== slot-copy certificate recheck =="
-    ./scripts/cert-check.sh kernels/slot-copy-reduced/certificates/lark 2>&1 | tail -2
-  fi
-else
-  echo "== Loom reader tests: SKIPPED (no pinned checkout/venv; see docs/07) =="
-fi
-
-# --- upstream patch completeness (ADR-009) -----------------------------------
-# The patch IS the artifact: everything we added to upstream must be inside it.
-# This gate exists because a regeneration once produced a 62-line patch that
-# carried only the three plumbing files and silently dropped the Reader itself.
-# Verified end-to-end on 2026-11-24 from a pristine BASE_COMMIT clone:
-#   git clone ... && git reset --hard $(cat BASE_COMMIT) && git apply <patch>
-#   → 16 loom tests, 22 upstream tests, example VERIFIED, check rechecks clean.
-PATCH=third_party/lark-patch/lark-loom-v0.patch
-miss=0
-for needle in '+++ b/lark_kernels/loom.py' 'loom-vector-align' '+++ b/tests/test_loom.py' \
-              '+++ b/tests/fixtures/loom/g_ink_slot_to_slot.raw.loom' \
-              '+++ b/examples/loom_zero_state/task.json'; do
-  grep -qF -- "$needle" "$PATCH" || { echo "PATCH MISSING: $needle"; miss=1; }
-done
-# The Lean layer of the patch (the hole the 2026-11-28 audit found): the
-# needles above saw the Reader, the tests, the fixtures, the example and the
-# axiom list - never the Lean library. Every module under tmp/lark's
-# lean/Lark/ whose content the verifier tree changed relative to BASE_COMMIT
-# must be carried in the patch: the tracked set minus the files still
-# byte-identical to base, computed from the tree's committed state (HEAD),
-# not the working tree (APPLY.md hazard 1). A pre-ZeroStatePreserve patch
-# passed the needles above while missing the preserve layer entirely.
-if [ -d tmp/lark/.git ] && [ -f tmp/lark/lean-toolchain ]; then
-  LARK_BASE=$(cat third_party/lark-patch/BASE_COMMIT)
-  lark_delta=$(git -C tmp/lark diff --name-only "$LARK_BASE" HEAD -- 'lean/Lark/*.lean') \
-    || { echo "PATCH CHECK: cannot compute the lean/Lark delta against $LARK_BASE"; exit 1; }
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    grep -qxF "+++ b/$f" "$PATCH" || { echo "PATCH MISSING LEAN MODULE: $f"; miss=1; }
-  done <<< "$lark_delta"
-else
-  echo "NOTE: tmp/lark checkout absent - the patch Lean-module check was skipped"
-fi
-nfiles=$(grep -c '^diff --git' "$PATCH")
-[ "$nfiles" -ge 15 ] || { echo "PATCH TRUNCATED: only $nfiles files"; miss=1; }
-grep -qF 'Path("/home' "$PATCH" && { echo "PATCH CONTAINS AN ABSOLUTE FIXTURES PATH"; miss=1; }
-if [ "$miss" -eq 0 ]; then
-  printf 'patch completeness OK (%s files, %s lines)\n' "$nfiles" "$(wc -l < "$PATCH")"
-else
-  echo "patch completeness FAILED"; exit 1
-fi
-
-# --- Q1 split-mutation confinement (docs/16) --------------------------------
-# The C=256 variant produced by inkling's make_splits.py must differ from the
-# committed base only at the declared constant sites (five attention kernels +
-# two decode split-K scratch allocations), and the checker's negative controls
-# (a body-line mutation, a constant in a non-declared kernel) must be refused.
-# WANT_VARIANT pinned 2026-11-25 (8adfbef1..., 96 sites); re-pinned 2026-11-28
-# (91542a9a..., 101 sites) after inkling 2baa677 made make_splits re-derive
-# the chunk1/ch1 assume bounds as n_max + C (five extra sites, same kernels).
-INK_BASE=[project-home]/projects/inkling/dist/pkg/inkling-kernel-handoff/programs/llm.fp8.loom
-INK_SPLITS=[project-home]/projects/inkling/tools/c2/make_splits.py
-if [ -f "$INK_BASE" ] && [ -f "$INK_SPLITS" ]; then
+}
+sec_cert_recheck() {
+  echo "== slot-copy certificate recheck =="
+  ./scripts/cert-check.sh kernels/slot-copy-reduced/certificates/lark 2>&1 | tail -2
+}
+sec_patch_completeness() {
+  echo "== upstream patch completeness (ADR-009; tracked + untracked) =="
+  # Everything added to upstream must be inside the patch. The check now
+  # enumerates the UNION of the tracked diff and the untracked additions under
+  # the lean/Lark tree (2026-12-02 review: the tracked-only diff was vacuous
+  # for the untracked 13 modules, and a BASE..HEAD diff is empty here because
+  # HEAD == BASE). Includes its own --selftest negative control.
+  ./scripts/check-patch.sh
+}
+sec_cache_key() {
+  echo "== certificate cache-key regression (2026-12-02 review) =="
+  # Proves the cert-check cache key changes when the effective material
+  # changes (lark source, Lean toolchain, cert source), so a stale cache
+  # cannot serve a hit for a recheck whose inputs differ.
+  ./scripts/cert-cache-key-selftest.sh
+}
+sec_split_mutation_real() {
   echo "== Q1 split-mutation confinement (real pair + selftest) =="
   WANT_BASE=d30ae3eba6cc097e6c12c28e840888232251ca181b41a8237b897751e7402877
   got=$(sha256sum "$INK_BASE" | cut -d' ' -f1)
@@ -203,7 +280,118 @@ d=json.load(sys.stdin)
 assert d["verdict"]=="pass", d["undeclared"][:3]
 print("confinement OK: %d sites, kernels: %s" % (len(d["sites"]), ", ".join(d["kernels_touched"])))'
   python3 scripts/check-split-mutation.py --selftest "$INK_BASE"
+}
+
+# --- main flow: run or skip each section ------------------------------------
+run_section "toolchain-pin"      core      sec_toolchain
+run_section "clean-build"        core      sec_clean_build
+run_section "deploy-ledger"      core      sec_deploy_ledger
+
+# campaign KV port: needs verifier-port/ (not distributed in this release
+# tree), the 4.19 toolchain, and the pinned checkout. Inherently-external or
+# make-deps dependency -> public skip.
+if [ -d verifier-port ] && elan toolchain list 2>/dev/null | grep -q "leanprover/lean4:v4.19.0" \
+   && { [ -d "$LARK/.git" ] || [ -f "$LARK/lean/lakefile.toml" ]; }; then
+  run_section "campaign-419"     extended  sec_campaign_419
+else
+  skip_section "campaign-419"    public    "verifier-port/ (not distributed in this release tree) or the 4.19 toolchain or the pinned checkout is absent"
+fi
+
+run_section "cert-fixtures"      core      sec_cert_fixtures
+run_section "rule-registry"      core      sec_rule_registry
+run_section "challenge"          core      sec_challenge
+
+if python3 -c "import jsonschema" 2>/dev/null; then
+  run_section "schema"           extended  sec_schema
+else
+  skip_section "schema"          public    "python jsonschema not installed"
+fi
+
+run_section "pytest"             core      sec_pytest
+run_section "doc-staleness"      core      sec_doc_staleness
+run_section "theorem-index"      core      sec_theorem_index
+
+# publication gate: research-gate is a pinned sibling of this tree (make deps
+# reports its state); absent -> public skip, as the jsonschema section.
+if [ -d "$RGATE/research_gate" ]; then
+  run_section "publication-gate" core sec_publication_gate
+else
+  skip_section "publication-gate" public \
+    "research-gate checkout absent (expected sibling of this tree; override with RESEARCH_GATE_DIR=...)"
+fi
+# The redaction gate is a property of the PUBLISHED tree, not of this development tree: this tree
+# is where the real paths, hostnames and serials legitimately live (163 files carry them, by
+# design). Running it here could only ever fail, which teaches everyone to ignore it. It runs where
+# it means something -- in the export, and in CI on the published branch. `.publish/` is the marker
+# that says "this is the development tree".
+if [ -f .publish/exclude.txt ]; then
+  skip_section "redaction"       public    "development tree: the redaction gate runs on the published export (see docs/38)"
+else
+  run_section "redaction"        core      sec_redaction
+fi
+run_section "nanoda"             core      sec_nanoda
+
+if [ -n "$VENV" ] && [ -d "$LARK" ]; then
+  run_section "loom-reader"      extended  sec_loom_reader
+  if [ -x "$(dirname "$VENV")/lark" ]; then
+    run_section "cert-recheck"   extended  sec_cert_recheck
+  else
+    if [ "$PUBLIC_TREE" -eq 1 ]; then
+      skip_section "cert-recheck" public   "pinned checkout/venv absent (public tree; run make deps)"
+    else
+      skip_section "cert-recheck" required "venv present but its lark binary is missing/broken (make deps did not complete)"
+    fi
+  fi
+else
+  kind=public; [ "$PUBLIC_TREE" -eq 0 ] && kind=required
+  skip_section "loom-reader"    "$kind"   "pinned Lark checkout and/or venv absent$([ "$PUBLIC_TREE" -eq 0 ] && echo ' in a tree that has the checkout (make deps incomplete)')"
+  kind=public; [ "$PUBLIC_TREE" -eq 0 ] && kind=required
+  skip_section "cert-recheck"   "$kind"   "pinned Lark checkout and/or venv absent$([ "$PUBLIC_TREE" -eq 0 ] && echo ' in a tree that has the checkout (make deps incomplete)')"
+fi
+
+run_section "patch-completeness" core      sec_patch_completeness
+# needs the pinned lark CLI (the key hashes the checker's source and the toolchain), exactly like
+# cert-recheck -- so it skips for the same reason instead of failing a fresh clone.
+if [ -x "$VENV/bin/lark" ] && { [ -d "$LARK/.git" ] || [ -f "$LARK/lean/lakefile.toml" ]; }; then
+  run_section "cache-key-regression" core  sec_cache_key
+else
+  skip_section "cache-key-regression" public "pinned Lark checkout and/or venv absent (make deps)"
+fi
+
+# split-mutation: the REAL C=256 comparison needs the inkling sibling tree
+# (a separate repo, inherently external). The synthetic selftest always runs.
+INK_BASE=[project-home]/projects/inkling/dist/pkg/inkling-kernel-handoff/programs/llm.fp8.loom
+INK_SPLITS=[project-home]/projects/inkling/tools/c2/make_splits.py
+if [ -f "$INK_BASE" ] && [ -f "$INK_SPLITS" ]; then
+  export INK_BASE INK_SPLITS
+  run_section "split-mutation"   extended  sec_split_mutation_real
 else
   echo "== Q1 split-mutation: SKIPPED real pair (inkling tree absent); synthetic selftest only =="
   python3 scripts/check-split-mutation.py --selftest
+  skip_section "split-mutation"  public    "inkling sibling tree absent; real C=256 comparison not run (synthetic selftest ran)"
 fi
+
+# --- verdict ----------------------------------------------------------------
+n_skip=0
+n_required_skip=0
+for r in "${REC[@]}"; do
+  IFS=$'\t' read -r name kind status reason <<< "$r"
+  if [ "$status" = "SKIP" ]; then
+    n_skip=$((n_skip+1))
+    if [ "$kind" = "required" ]; then
+      n_required_skip=$((n_required_skip+1))
+    fi
+  fi
+done
+if [ "$n_skip" -eq 0 ]; then
+  VERDICT="PASS_FULL"
+elif [ "$n_required_skip" -eq 0 ]; then
+  VERDICT="PASS_PUBLIC"
+else
+  VERDICT="PASS_PARTIAL"
+fi
+
+if [ "$VERDICT" = "PASS_PUBLIC" ] || [ "$VERDICT" = "PASS_PARTIAL" ]; then
+  echo "skipped: $n_skip section(s) named in $RECEIPT"
+fi
+echo "GATE: $VERDICT (receipt: $RECEIPT)"

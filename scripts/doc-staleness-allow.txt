@@ -46,3 +46,6 @@ docs/OPS.md # external Radiance repo doc ([gpu-host] ~/radiance-src, PR 586) (do
 docs/02-kernel-implications.md # external engine-repo doc (rdna4-amd-infer survey) (docs/31)
 
 reference/inkling-package/storage.loom # historical quote in a 2026-11-29 friction entry: the file does not exist (the directory holds control.loom and prepare.loom only); the entry records that, the gate caught its own author (docs/21-AGENT-FEEDBACK.md:12)
+third_party/lark/lean/Lark/ZeroStateValue.lean  # exists only after applying the pinned patch to third_party/lark; not a file in this tree
+~/Downloads/rdna4-lean-kernel-optimizer-handoff.md  # operator handoff kept outside the repo; referenced as provenance, never published
+~/Downloads/waveproof-dual-architecture-open-source-handoff.md  # operator handoff kept outside the repo; referenced as provenance, never published

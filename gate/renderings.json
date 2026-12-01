@@ -1,0 +1,140 @@
+{
+  "schema": "research-gate/renderings/1",
+  "_doc": [
+    "Prose token coverage for the 'readme' rendering. Every numeric token in README.md must be either (a) covered by a measurement value or one of its declared renders, or (b) listed here with a reason. Coverage is per printed token: one derived token covers every occurrence in every meaning it carries (the claims layer carries the sentence-level precision). Exemptions that no longer match a token in the file are a failure of gate/update_gate.py --check, so a stale exemption cannot hide a new number."
+  ],
+  "tables": [],
+  "readme": [
+    {
+      "rendering": "readme",
+      "exempt": [
+        {
+          "tokens": [
+            "4.0"
+          ],
+          "reason": "the prose license on the badges, CC BY 4.0 (see NOTICE); a licence identifier, not a measured figure"
+        },
+        {
+          "tokens": [
+            "17"
+          ],
+          "reason": "part of the publisher name, 17 of 12 Research"
+        },
+        {
+          "tokens": [
+            "12"
+          ],
+          "reason": "part of the publisher name, 17 of 12 Research"
+        },
+        {
+          "tokens": [
+            "23399"
+          ],
+          "reason": "line 23399 of the deployed program (the stale-assume site) quoted in the bug narrative; a position in the deployment artifact, not a quantity of this library"
+        },
+        {
+          "tokens": [
+            "2097216"
+          ],
+          "reason": "the stale C=64 assume bound quoted in the bug narrative; an annotation of the deployed program, refuted in-tree by the SplitCombine theorems; the constant lives in the deployment artifact"
+        },
+        {
+          "tokens": [
+            "2097215"
+          ],
+          "reason": "2097152 + 64 - 1, the tight C=64 maximum, quoted in the bug narrative; a deployment-contract constant"
+        },
+        {
+          "tokens": [
+            "2097407"
+          ],
+          "reason": "the C=256 maximum chunk1 (2097152 + 256 - 1) from the refutation theorems, quoted in the bug narrative; derived from deployment-contract constants"
+        },
+        {
+          "tokens": [
+            "2097152"
+          ],
+          "reason": "the C=64 maximum n_keys from the deployment contract, quoted in the bug narrative"
+        },
+        {
+          "tokens": [
+            "2096962"
+          ],
+          "reason": "the lower edge of the violated n_keys range, quoted in the bug narrative"
+        },
+        {
+          "tokens": [
+            "64"
+          ],
+          "reason": "the C=64 base-kernel configuration constant, quoted throughout the bug narrative; a deployment-contract value, not a quantity of this library"
+        },
+        {
+          "tokens": [
+            "2026"
+          ],
+          "reason": "the year, in prose dates (2026-11-28, 2026-11-30, 28 November 2026)"
+        },
+        {
+          "tokens": [
+            "3.6"
+          ],
+          "reason": "the section pointer docs/02-TRUST.md §3.6"
+        },
+        {
+          "tokens": [
+            "001"
+          ],
+          "reason": "the report label in 'Technical Report 001' / 'REPORT-001'"
+        },
+        {
+          "tokens": [
+            "28"
+          ],
+          "reason": "the day in '28 November 2026', the report's publication date, in prose"
+        },
+        {
+          "tokens": [
+            "29"
+          ],
+          "reason": "the line pointer 'report-001 README.md:29' in the source column"
+        },
+        {
+          "tokens": [
+            "30"
+          ],
+          "reason": "the line pointer 'report-001 README.md:30' in the source column"
+        },
+        {
+          "tokens": [
+            "33"
+          ],
+          "reason": "the line pointer 'report-001 README.md:33' in the source column"
+        },
+        {
+          "tokens": [
+            "34"
+          ],
+          "reason": "the line pointer 'report-001 README.md:34' in the source column"
+        },
+        {
+          "tokens": [
+            "35"
+          ],
+          "reason": "the line pointer 'report-001 README.md:35' in the source column"
+        },
+        {
+          "tokens": [
+            "9.3"
+          ],
+          "reason": "the section pointer 'paper §9.3' in the source column"
+        },
+        {
+          "tokens": [
+            "9.5"
+          ],
+          "reason": "the section pointer 'paper §9.5' in the source column"
+        }
+      ]
+    }
+  ]
+}

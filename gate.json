@@ -1,0 +1,23 @@
+{
+  "schema": "research-gate/1",
+  "id": "wavetheorem-readme",
+  "title": "WaveTheorem README — every figure bound to the file that produces it",
+  "revision": 1,
+  "layers": [
+    "schema",
+    "provenance",
+    "measurements",
+    "claims",
+    "rendering"
+  ],
+  "registries": {
+    "receipts": "gate/receipts.json",
+    "measurements": "gate/measurements.json",
+    "claims": "gate/claims.json",
+    "renderings": "gate/renderings.json"
+  },
+  "renderings": {
+    "readme": "README.md"
+  },
+  "supersedes": []
+}

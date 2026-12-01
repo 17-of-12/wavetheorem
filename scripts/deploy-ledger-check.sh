@@ -23,7 +23,11 @@ PREP_PATH="/opt/loom/Inkling-2-Mini-fp8kv/program/prepare.loom"
 die() { echo "LEDGER-CHECK FAIL: $*" >&2; exit 1; }
 
 [ -f "$LEDGER" ] || die "missing $LEDGER"
-[ -f "$AGENTS" ] || die "missing $AGENTS"
+# AGENTS.md is the developer-facing contract and is deliberately NOT published (docs/38: the
+# export carries project material, not the operating layer). Its absence is not an error -- skip
+# that class loudly, the way an unreachable host is skipped.
+HAVE_AGENTS=1
+[ -f "$AGENTS" ] || HAVE_AGENTS=0
 
 # --- 1. parse the machine anchor from the ledger ---------------------------------------
 anchor=$(grep -m1 'LEDGER-LIVE' "$LEDGER") || die "no LEDGER-LIVE anchor in $LEDGER"
@@ -59,6 +63,11 @@ if [ "$live_prep" != "$want_prep" ]; then
 fi
 
 # --- 3. AGENTS.md section 2 current-hash rows ------------------------------------------
+if [ "$HAVE_AGENTS" -eq 0 ]; then
+  echo "LEDGER-CHECK SKIP: no $AGENTS in this tree (not published); skipping the AGENTS.md rows"
+  agents_prog=""; agents_prep=""
+fi
+if [ "$HAVE_AGENTS" -eq 1 ]; then
 agents_prog=$(awk '/^## 2\. Pinned artifacts/{f=1} f && /^\| \*\*deployed program/{print; exit} /^## 3\./{f=0}' "$AGENTS" \
   | grep -o '[0-9a-f]\{64\}' | head -1)
 agents_prep=$(awk '/^## 2\. Pinned artifacts/{f=1} f && /^\| \*\*deployed prepare/{print; exit} /^## 3\./{f=0}' "$AGENTS" \
@@ -117,6 +126,8 @@ if [ -n "${serving_anchor:-}" ]; then
   fi
 fi
 
+fi
+
 if [ "$fail" -ne 0 ]; then
   echo
   echo "The live deployment has moved on. Update docs/34-DEPLOYMENT-LEDGER.md (add the row,"
@@ -134,6 +145,10 @@ if [ "$fail" -ne 0 ]; then
 fi
 echo "ledger check OK: live llm.loom=$live_prog"
 echo "                live prepare.loom=$live_prep"
-echo "                matches docs/34 LEDGER-LIVE anchor and AGENTS.md section 2"
+if [ "$HAVE_AGENTS" -eq 1 ]; then
+  echo "                matches docs/34 LEDGER-LIVE anchor and AGENTS.md section 2"
+else
+  echo "                matches docs/34 LEDGER-LIVE anchor (AGENTS.md not in this tree, skipped)"
+fi
 if [ -n "${serving_anchor:-}" ]; then echo "                serving config matches docs/34 LEDGER-SERVING anchor (${want_model##*/})"; fi
 exit 0
