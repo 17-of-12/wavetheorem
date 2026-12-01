@@ -482,7 +482,11 @@ def check_package(pkg_dir: Path, ctx_cache: dict[str, Context]) -> PackageResult
                 check_purity(challenge.read_text(), ns)
                 ctx = _package_context_for_challenge(pkg_dir, challenge)
                 _run_lake_build(ctx)
-                scratch = Path(tempfile.mkdtemp(prefix=f"challenge-{pkg}-", dir=ROOT / "tmp"))
+                # a fresh clone has no tmp/ (it is gitignored), so mkdtemp(dir=...) raised
+                # FileNotFoundError and the whole CI gate died on its first package. Create it.
+                (ROOT / "tmp").mkdir(parents=True, exist_ok=True)
+                (ROOT / "tmp").mkdir(parents=True, exist_ok=True)
+        scratch = Path(tempfile.mkdtemp(prefix=f"challenge-{pkg}-", dir=ROOT / "tmp"))
                 rc, out = _run_lean([str(challenge)], ctx.cwd, f"challenge elaboration of {pkg}")
                 if rc != 0 or "error:" in out:
                     res.status, res.code = "FAIL", "CHALLENGE_PARSE"
