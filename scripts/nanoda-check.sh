@@ -128,10 +128,54 @@ timeout 300 "$NANODA" "$WORK/config-bad.json" > "$WORK/nanoda-bad.out" 2>&1
 rc=$?
 set -e
 [ -s "$WORK/nanoda-bad.out" ] || { echo "SABOTAGE LOG MISSING: $WORK/nanoda-bad.out (refusal run wrote nothing)"; exit 1; }
-if [ "$rc" -eq 0 ]; then
+
+# A non-zero exit is only a *rejection* if the checker's own error signature is
+# in the log. A timeout (124), OOM/SIGKILL (137), abort/segv (134/139), or a
+# missing/truncated input (I/O error, rc=1) is an OPERATIONAL failure, not
+# evidence the checker refused the bad proof. Before the 2026-12-02 review this
+# gate scored ANY non-zero exit with a non-empty log as "refused", so a timeout
+# or a missing binary masqueraded as a successful refusal.
+nanoda_exit_kind() { # $1=rc $2=log  -> echoes refused | accepted | operational
+  local rc="$1" log="$2"
+  case "$rc" in
+    0) echo accepted; return ;;
+    124|137|134|139|125|126|127) echo operational; return ;;
+  esac
+  if grep -Eq 'panicked at|assertion failed|type mismatch|type error|does not have type|typechecker error|elaboration' "$log"; then
+    echo refused
+  else
+    echo operational
+  fi
+}
+kind=$(nanoda_exit_kind "$rc" "$WORK/nanoda-bad.out")
+if [ "$kind" = "accepted" ]; then
   echo "SABOTAGE CONTROL FAIL: nanoda ACCEPTED the export with a substituted proof term"
   cat "$WORK/nanoda-bad.out"
   exit 1
 fi
-echo "sabotage control OK: corrupted export refused (exit $rc)"
-echo "nanoda gate OK: trusted surface accepted, corrupted export refused"
+if [ "$kind" != "refused" ]; then
+  echo "SABOTAGE CONTROL FAIL: nanoda exited $rc WITHOUT a type-checking rejection signature"
+  echo "(operational failure: timeout/OOM/missing-or-truncated input) - not a successful refusal:"
+  cat "$WORK/nanoda-bad.out"
+  exit 1
+fi
+echo "sabotage control OK: corrupted export refused (exit $rc, rejection signature present)"
+
+# --- operational-failure control: prove the classifier is not a rubber stamp --
+# Point the checker at a MISSING export file. It must be classified as an
+# operational failure, NOT a refusal. If the classifier called this a refusal,
+# the sabotage control could never tell a real rejection from a crash.
+sed "s|$WORK/export-bad.ndjson|$WORK/definitely-missing-$$.ndjson|" "$WORK/config-bad.json" > "$WORK/config-missing.json"
+set +e
+timeout 120 "$NANODA" "$WORK/config-missing.json" > "$WORK/nanoda-missing.out" 2>&1
+rcm=$?
+set -e
+[ -s "$WORK/nanoda-missing.out" ] || { echo "OPERATIONAL CONTROL: missing-export run wrote no log"; exit 1; }
+kindm=$(nanoda_exit_kind "$rcm" "$WORK/nanoda-missing.out")
+if [ "$kindm" != "operational" ]; then
+  echo "OPERATIONAL CONTROL FAIL: a missing-export run (exit $rcm) was classified as '$kindm', not 'operational':"
+  cat "$WORK/nanoda-missing.out"
+  exit 1
+fi
+echo "operational-failure control OK: missing export classified as an operational failure (exit $rcm), not a refusal"
+echo "nanoda gate OK: trusted surface accepted, corrupted export refused, operational failure not scored as a refusal"

@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+title: "WaveTheorem: proof-guided GPU kernel engineering and optimization on AMD RDNA4"
+message: "If you reference these proofs, kernels, or the verification discipline, please cite this release."
+type: software
+authors:
+  - family-names: Austin
+    given-names: Shawn
+    affiliation: "17 of 12 Research"
+version: "0.1.0"
+date-released: "2026-12-01"
+license: MIT
+repository-code: "https://github.com/17-of-12/wavetheorem"
+url: "https://github.com/17-of-12/wavetheorem"
+abstract: >-
+  A framework for proof-guided GPU kernel engineering and optimization built
+  around AMD RDNA4 (gfx1201) and LLM inference kernels in Loom IR: Lean 4
+  proofs of address and layout obligations, machine-checked against the
+  kernel's own instructions through a patched LARK verifier, a CPU-only gate
+  with a structural axiom audit, per-kernel claim manifests with a fixed
+  status vocabulary, and a record of a split-count bound that formal
+  verification refuted and the test suite never saw. 0.x preview: the
+  gfx1151 (Strix Halo) instantiation, the deterministic importer and the
+  GPU-side benchmarking campaign are on the roadmap, not in this tree.
+keywords:
+  - formal-verification
+  - lean4
+  - gpu-kernels
+  - rdna4
+  - rocm
+  - llm-inference
+  - kernel-optimization
+  - proof-carrying-code

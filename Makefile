@@ -103,7 +103,9 @@ gate:
 	set -euo pipefail
 	@echo "== gate: scripts/cpu-only-check.sh =="
 	timeout 5400 ./scripts/cpu-only-check.sh
-	@echo "gate: OK"
+	# Reflect the gate's own verdict (never a bare "OK" that hides skips):
+	@v=$$(python3 -c "import json;print(json.load(open('tmp/gate-receipt.json'))['verdict'])" 2>/dev/null || echo "NO_RECEIPT"); \
+	echo "gate: $$v (receipt: tmp/gate-receipt.json)"
 
 # ---------------------------------------------------------------------------
 # verify: pinned patch from a pristine base + certificate rechecks (4.19)

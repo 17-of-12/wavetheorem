@@ -1,6 +1,6 @@
 # WaveTheorem
 
-**Proof-guided GPU kernel engineering.** Lean 4 proofs about what an AMD kernel is allowed to do, checked by a CPU-only gate you can run yourself.
+**Proof-guided GPU kernel engineering and optimization.** Lean 4 proofs about what an AMD kernel is allowed to do, checked by a CPU-only gate you can run yourself. Built around RDNA4 and LLM inference, and expanding into a reusable foundation for kernel development — by human engineers and by autonomous agents.
 
 [![Code license: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
 [![Prose license: CC BY 4.0](https://img.shields.io/badge/prose-CC%20BY%204.0-lightgrey.svg)](NOTICE)
@@ -13,28 +13,72 @@ A research project by **[17 of 12](https://github.com/17-of-12)**.
 
 ---
 
-GPU kernels get fast by being rewritten — retiled, unrolled, fused, re-addressed. Every one of those rewrites moves indices around, and an index that steps outside its buffer rarely announces itself. It produces a plausible number, or a hang, or a fault nobody can reproduce. Testing finds some of it. Tests do not go looking for the address arithmetic a compiler will actually emit.
+## What this is
 
-WaveTheorem proves the arithmetic. For a set of real RDNA kernels written in Loom IR, it states what each one is allowed to read and write — an index stays inside its buffer, a page offset is unique, a zero state stays zero — and machine-checks that statement against the kernel's own instructions.
+WaveTheorem is a framework for proof-guided GPU kernel engineering and optimization. The kernels are real ones: the attention split/combine, paged KV store and slot-copy kernels of a long-context LLM inference program, written in Loom IR for AMD RDNA4 (gfx1201). For each kernel the project claims to know something about, there is a statement of what it is allowed to do — an index stays inside its buffer, a page offset is unique, a zero state stays zero — and a Lean 4 proof of that statement, machine-checked against the kernel's own instructions through a patched verifier.
 
-The proofs are small, boring and specific on purpose. That is what makes them worth having: a narrow claim you can check beats a broad claim you must believe.
+The subject is not one card and one model. Per [`docs/13-ROADMAP.md`](docs/13-ROADMAP.md), the project is a reusable library of machine-checked GPU knowledge plus a CPU-first pipeline, with gfx1201 (R9700) and gfx1151 (Strix Halo) as two instantiations and Loom/Inkling as two consumers — and it is built to be driven by both humans and autonomous agents (the agent-facing handoff discipline lives in `AGENTS.md`).
+
+The proofs are small, boring and specific on purpose. A narrow claim you can check beats a broad claim you must believe.
 
 ## Why this exists
 
-An optimized kernel and a correct kernel are usually the same file, separated by a commit. The published performance work on this hardware moved split counts, tile shapes and KV layouts dozens of times; each move re-derived an address formula, and the failures were not always loud. One shipped bound was wrong and the proof checker was what found it, not the test suite.
+GPU kernels get fast by being rewritten — retiled, unrolled, fused, re-addressed. Every one of those rewrites moves indices around, and an index that steps outside its buffer rarely announces itself. It produces a plausible number, or a hang, or a fault nobody can reproduce. Testing finds some of it. Tests do not go looking for the address arithmetic a compiler will actually emit.
+
+The published performance work on this hardware moved split counts, tile shapes and KV layouts dozens of times; each move re-derived an address formula, and the failures were not always loud. One shipped bound was wrong, and the proof checker was what found it, not the test suite. [The bug, in full, is below](#a-real-bug-caught-by-formal-verification).
 
 So the rule here is: a kernel we claim to know something about has a statement, that statement has a proof, and the proof has an axiom footprint you can read. Nothing in this repository is asserted on the strength of a benchmark.
 
-## What is in the box
+## What it does
 
-| Piece | What it is |
-| --- | --- |
-| **The proofs** | 256 theorems in 27 Lean 4 files, core Lean only — no mathlib, no dependencies. Address and layout arithmetic for paged KV caches (f16, int8, fp8), page-table addressing with unique-writer properties, split/combine decode, zero-state preservation, slot copy. |
-| **The kernel packages** | One directory per kernel: the Loom `.loom` source, the `contract.json` launch ABI being modelled, fixtures, and a certificate where the property was checked against the verifier rather than only stated. |
-| **The verifier patch** | A **patch, not a fork**, against [LARK](https://github.com/harsh-nod/lark) (MIT) pinned at `0911ad6e`. It gives that verifier a Loom IR front end and adds the modules these proofs need. `make deps` clones the pristine base and applies it; we do not redistribute their tree. |
-| **The gate** | `make gate` — one command, no GPU, no network, no model weights. Builds the proofs, audits their axioms, rechecks the certificates, and fails on anything stale. |
+- **Intakes candidates as data.** `python/wavetheorem/intake.py` classifies the package, schema-checks it, runs the Reader and reports blocked obligations per claim; `--strict` refuses claimed-but-unevidenced results (docs/03-BACKLOG.md, WP-039b).
+- **States and proves obligations on the CPU.** 256 theorems in core Lean (no mathlib, no dependencies), each with its transitive axiom footprint; the build fails on any new axiom, `sorry` or `native_decide`.
+- **Checks the kernel, not just the statement.** A Loom IR front end in the pinned verifier patch translates the kernel's instructions into a machine model; certificates are recheckable offline (`make verify`), and a second trust root rechecks the same declarations (`scripts/nanoda-check.sh`).
+- **Searches and ranks without spending GPU time.** A deterministic parameter search (`wavetheorem-config-search`) and a compiler-identity probe that measures whether a rewrite survives codegen before a card budget is spent on it.
+- **Reports in a fixed vocabulary.** `proved_symbolic`, `proved_concrete`, `tested`, `refuted`, `unsupported`, `timeout`, `not_attempted` — each with scope and artifact hash. An unqualified "verified" appears nowhere in this repository, this README included.
 
-## How it fits together
+## Current capabilities
+
+Every number below is generated from, or cited from, the named file — none is hand-maintained.
+
+| Capability | Number | Where the number comes from |
+|---|---|---|
+| Theorems in the trusted library | 256, in 26 Lean files, core Lean only | [`THEOREMS.md`](THEOREMS.md), generated by `scripts/theorem-index.sh` |
+| Axiom audit | 235 declarations, audited set `{propext, Classical.choice, Quot.sound}` | counted from `WaveTheorem/Checks/AxiomAudit.lean` (the gate prints the same number at build) |
+| Kernel packages with claim manifests | 8 | the `kernels/*/certificates/manifest.json` glob (inventory below) |
+| Certificates recheckable offline | 3 packages via `lark check` against the pinned verifier | certificate table in [`THEOREMS.md`](THEOREMS.md) |
+| Loom IR Reader in the verifier patch | 11 tests (1 positive certificate, 10 named refusals), plus scalar vector lowering | docs/03-BACKLOG.md, WP-033 / WP-034 |
+| Kernel intake | 44 tests | docs/03-BACKLOG.md, WP-039b |
+| Mutation suite | 31 fixtures: positive controls, refusals, no-op guards | docs/03-BACKLOG.md, WP-008 |
+| Split/combine geometry | 45 theorems, including the refutations below | docs/03-BACKLOG.md, WP-048 |
+| CPU-only gate | one command, no GPU, no network, no model weights | `make gate` → `scripts/cpu-only-check.sh` |
+
+## A real bug caught by formal verification
+
+This section is the reason the project exists.
+
+While certifying the C=256 re-parameterization of the deployed attention split kernel (queue item Q1), the checker found an annotation rather than an arithmetic error: line 23399 of the deployed program carries `index.assume %chunk1 [range(%chunk1, 1, 2097216)]` — the claim `chunk1 ≤ 2097216` for the C=256 kernel. The bound had been derived for the C=64 base kernel, where it is tight (maximum 2097152 + 64 − 1 = 2097215). The generator `tools/c2/make_splits.py` re-parameterized C to 256 without updating it, so a split-count bound derived for a different configuration survived into the new one.
+
+The checker refused to take the stale bound as a premise and recorded it as a machine-checked refutation instead. All of the following are in `WaveTheorem/Campaign/SplitCombine.lean`:
+
+- `chunk1_assume_bound_refuted` — at the maximum context the C=256 `chunk1` is 2097407, which exceeds 2097216.
+- `chunk1_bound_violated` — not one point: every `n_keys` in [2096962, 2097152] exceeds the stated bound.
+- `chunk1_bound_tight_at_c64` — the same bound *was* tight at C=64: correct arithmetic under a different configuration.
+- `chunk1_swa_bound_refuted` — the same C=64 residual, one path down the SWA path; it refutes a handoff note that had called that bound "legitimate".
+
+What this is, and is not: the runtime value was correct; only the proof-side bound was stale. The kernel computed right answers — what was wrong was the annotation a formal system would have trusted, which is precisely what tests do not go looking for. The corrected generator emits `n_max + C` (one of slack, the base's own convention), and `chunk1_bound_corrected` covers every legal `n_keys`.
+
+The backlog's own record of the aftermath (docs/03-BACKLOG.md, WP-048 and WP-069), quoted verbatim with markdown backticks removed:
+
+> **Refutation finding:** deployed `%chunk1` assume is a C=64 residual (`2097216`), violated for `n_keys` 2096962..2097152 at C=256 (`chunk1_assume_bound_refuted`); fix the generator before relying on that assume
+
+> DONE (regenerated 2026-11-30, inkling `c0cabe0`) — the generator fix landed 2026-11-28 but the artifact was never regenerated (the backlog was right, TODO.md's DONE mark was premature); … the deployed `113c95b7` still carries the residual until the next deployment
+
+As of that writing the deployed artifact still carried the old bound; the corrected program exists in the reproduce chain, and deploying it is a card-side action this repository does not make.
+
+## Architecture
+
+### The proof flow
 
 ```mermaid
 flowchart LR
@@ -51,7 +95,63 @@ flowchart LR
 
 Every arrow is a step someone can rerun. Nothing in the right-hand column is produced by a benchmark, and no claim leaves the gate unqualified.
 
-## Try it
+### The wider pipeline
+
+The proof flow above is the core. The wider pipeline a kernel-optimization campaign runs is:
+
+```mermaid
+flowchart LR
+    IN[Candidate intake<br/>IMPLEMENTED] --> LF[Lean verification, CPU<br/>IMPLEMENTED]
+    LF --> SA[Static analysis / config search<br/>PARTIAL]
+    SA --> EM[Functional emulation<br/>PARTIAL]
+    EM --> GP[Real GPU benchmarking<br/>PLANNED]
+    GP --> QG[Numerical quality gates<br/>DEFINED]
+    QG --> AV[Accepted variant<br/>IMPLEMENTED]
+    AV --> KN[Retained engineering knowledge<br/>IMPLEMENTED]
+```
+
+The labels come from docs/03-BACKLOG.md and docs/13-ROADMAP.md, not from optimism:
+
+| Stage | Label | What stands behind it |
+|---|---|---|
+| Candidate intake | implemented | `python/wavetheorem/intake.py` (44 tests); `kernels/_template/`; docs/14-KERNEL-INTAKE.md |
+| Lean verification, CPU | implemented | 256 theorems + 235 audited declarations + certificate replay (docs/03-BACKLOG.md, WP-006) |
+| Static analysis / config search | partial | config search implemented (WP-025, `wavetheorem-config-search`); code-object feature extraction blocked on the card session (WP-017 ← K-2); KIR loader (WP-012) and Loom slice extraction (WP-031) open |
+| Functional emulation | partial | Rocjitsu gfx1201 qualified (WP-038, DONE); lavapipe preflight (WP-032) and PantheonSim (WP-029) open |
+| Real GPU benchmarking | planned | K-series blocked on card reachability (K-1); ABBA baseline noise (K-6), profiler probe (K-7) |
+| Numerical quality gates | defined | L1 kernel oracle / L2 full-vocab KL / L3 perplexity ladder in docs/23-EQUIVALENCE-METRICS.md; enforced on the card, not in this tree |
+| Accepted variant | implemented | per-claim status in every manifest (WP-045); vocabulary in docs/02-TRUST.md |
+| Retained engineering knowledge | implemented | `docs/`, `AGENTS.md`, the backlog's non-negotiables and trap records |
+
+## Kernel verification inventory
+
+Generated from `kernels/*/certificates/manifest.json` (re-run the command at the end of this section to reproduce the table). **These are claim counts, not fully-verified kernel counts**: a package with five `proved_concrete` claims is not a "verified kernel", and `not_attempted` is a deliberate state, not a missing row.
+
+| Package | Claims | By status |
+|---|---|---|
+| `_template` | 4 | not_attempted ×4 (placeholder stub, not a kernel) |
+| `g_dsp_zero_state` | 5 | proved_concrete ×5 |
+| `kvstore-paged-f16` | 5 | proved_symbolic ×4, unsupported ×1 |
+| `kvstore-paged-f16-live` | 5 | proved_symbolic ×4, unsupported ×1 |
+| `kvstore-paged-indirect` | 6 | proved_symbolic ×3, not_attempted ×3 |
+| `q3-flash2-ts2-rdna4` | 4 | not_attempted ×4 |
+| `slot-copy-reduced` | 3 | proved_concrete ×3 |
+| `strata-r9700` | 4 | not_attempted ×4 |
+
+Total: 36 claims across 8 packages — 32 real, 4 in the template stub.
+
+```bash
+# source command (run from the repository root)
+python3 -c "
+import json, glob, collections
+for p in sorted(glob.glob('kernels/*/certificates/manifest.json')):
+    m = json.load(open(p))
+    c = collections.Counter(cl.get('status') or 'missing' for cl in (m.get('claims') or []))
+    print(p.split('/')[1], sum(c.values()), dict(c))
+"
+```
+
+## Quick start
 
 Four commands, on any CPU-only Linux box:
 
@@ -72,18 +172,62 @@ These are the three words the project uses, and they are not interchangeable.
 
 **Proved.** The statement holds for the kernel as modelled, with an axiom footprint you can inspect. The audited set is `{propext, Classical.choice, Quot.sound}`. The build fails on any wider axiom, on `sorry`, and on `native_decide` (which would move trust into the compiler). The same declarations are exported and rechecked by an independent kernel — `nanoda`, a different trust root — with a sabotage control that must be refused.
 
-**Modelled.** The model is the kernel's address and layout arithmetic, not silicon. It has no memory, no flags, no EXEC mask, no floating point and no concurrency. The certificate records under `kernels/*/certificates/` are derived representations of bounded instances, produced by the pinned verifier — not statements about a compiled binary.
+**Modelled.** The model is the kernel's address and layout arithmetic, not silicon. It has no memory, no flags, no EXEC mask, no floating point and no concurrency. The certificates recorded under `kernels/*/certificates/` are derived representations of bounded instances, produced by the pinned verifier — not statements about a compiled binary.
 
 **Out of scope.** Wave size and the EXEC mask, SGPR/VGPR uniformity, LDS banks and conflicts, atomics and cross-workgroup synchronisation, matrix-instruction layouts, and every question about floating-point results. A claim that needs any of those is `unsupported`, not proved. The fail-closed list is in [`docs/02-TRUST.md`](docs/02-TRUST.md).
 
 If you are looking for "this GPU kernel is correct", that is a larger claim than anything here, and this repository does not make it.
+
+### The two binding modes
+
+A theorem about a model says nothing about a compiled object unless the model is derived from that object. This repository has two ways of binding a proof to a kernel, and they carry different amounts of trust (docs/02-TRUST.md §3.6):
+
+- **Reader translation** (manifests: `binding` kind `reader`; the packages with a `certificates/lark/` directory). The Loom IR front end translates the kernel's instructions into the machine model, and that translation is machine-checked. Every machine obligation — bounds, race freedom, coverage, preservation — must go through this path or through a Lark certificate derived from it.
+- **Source extraction** (manifests: `binding` kind `source-extraction`; `kvstore-paged-f16` and `-live`). The package pins a digest-bound slice of a named program (program hash, line ranges, slice digest), and the proof is written against a Lean transcription of that slice. The transcription itself is **review-trusted** — line citations in `spec.lean`, checked by human review, not by the Reader. A source-extraction binding may assert only address/layout obligations (`address_equivalence`, `bounds_in_allocation`, `byte_range_valid`, `no_address_wrap`); every machine obligation needs a Reader/certificate.
+
+While the deterministic importer is absent, neither kind is a claim about the compiled binary.
+
+## Hardware support
+
+| Target | Status | What is in this tree |
+|---|---|---|
+| gfx1201 (RDNA4, R9700) | **current** | `WaveTheorem/AMD/Gfx1201.lean`: device record, every constant with source and confidence (WP-022); occupancy/residency arithmetic (WP-023); every kernel package targets gfx1201 |
+| gfx1151 (RDNA3.5, Strix Halo) | **planned** | The capability module does not exist yet (it will live beside `WaveTheorem/AMD/Gfx1201.lean`). WP-040 (NEXT) extracts the capability record and instantiates the shared theorems for both targets (docs/13-ROADMAP.md, Track B); the Rocjitsu gfx1151 preset was verified to exist in AMD's configuration docs (docs/13-ROADMAP.md §3, 2026-11-24) but has not been run here (WP-038b, BLOCKED) |
+
+## Autonomous engineering
+
+This project is also a testbed for autonomous development. REPORT-001, *Beyond Model Scale* (17 of 12 Research, Technical Report 001, revision 5, 28 November 2026 — draft, not peer reviewed, n = 1) documents one fully instrumented session in which a locally hosted 27-billion-parameter model, weights hashed and unchanged, carried a formal-verification task in this family of codebases unattended. Every figure below was verified against the report's published files before being quoted:
+
+| Quantity | Value | Where it was read |
+|---|---|---|
+| Unattended runtime, one session | 9 h 15 m (33,308.475 s) | report-001 README.md:29; paper §9.3 |
+| Assistant turns | 1,577 | report-001 README.md:30; paper §9.3 |
+| Generated tokens | 2,242,005 (2.24 M) | report-001 README.md:31; paper §9.3 |
+| Compactions survived | 31 | report-001 README.md:32; paper §1 |
+| Human messages in that session | 1 | report-001 README.md:33; paper §1 |
+| Theorems produced | 54, in a 1,975-line module | report-001 README.md:35; paper §1 |
+| Metered inference cost, that session | $0 (the six-day study: $3.95) | report-001 README.md:34; paper §9.5 |
+
+The module the report produced is `Lark/ZeroStateValue.lean`; the copy shipped in this tree's pinned verifier checkout is `third_party/lark/lean/Lark/ZeroStateValue.lean`, 1,975 lines — the same number the report records. The report is explicit about what it does not claim: one session, no control arm, verification scoped to one independently re-executed certificate, and cost figures that are marginal. It is at https://github.com/17-of-12/report-001.
+
+## Development roadmap
+
+From [`docs/03-BACKLOG.md`](docs/03-BACKLOG.md), in the backlog's own series, with status counts generated from that file (8 K, 74 WP and 2 V items):
+
+| Series | What it covers | Status |
+|---|---|---|
+| WP-series (CPU-side, this repository) | pinned toolchain, proof engine, axiom audit, certificates, Reader, intake, config search, dual-target records, release ladder | 48 DONE · 14 NEXT · 10 BLOCKED · 1 PARTIAL · 1 ADMITTED |
+| K-series (needs the R9700 card) | card reachability, kernel inventory, compiler-identity gate, contract freeze, ABBA benchmark harness, profiler probe | 1 DONE · 1 NEXT · 6 BLOCKED (all on K-1) |
+| V-series (verification gaps) | happens-before obligations (V-1); unsupported-construct census (V-2) | 2 NEXT |
+
+The milestone mapping M0–M7 and the track order (A: finish the first certificates, B: gfx1151 first-class, C: execution backends, D: release ladder) are in the backlog and in [`docs/13-ROADMAP.md`](docs/13-ROADMAP.md).
 
 ## Where the depth lives
 
 The README is the door; the reasoning is in `docs/`.
 
 | If you want to know | Read |
-| --- | --- |
+|---|---|
 | what is trustworthy and what is modelled | [`docs/02-TRUST.md`](docs/02-TRUST.md) |
 | how a kernel gets admitted to this repository | [`docs/14-KERNEL-INTAKE.md`](docs/14-KERNEL-INTAKE.md) |
 | how proofs are written here, and what it costs | [`docs/18-PROOF-WORKFLOW.md`](docs/18-PROOF-WORKFLOW.md) |
@@ -92,11 +236,15 @@ The README is the door; the reasoning is in `docs/`.
 | what previous agents found confusing | [`docs/21-AGENT-FEEDBACK.md`](docs/21-AGENT-FEEDBACK.md) |
 | what is next, and what was decided | [`docs/03-BACKLOG.md`](docs/03-BACKLOG.md), [`docs/04-DECISIONS.md`](docs/04-DECISIONS.md) |
 
-## Ground rules
+## Contributing
 
-Every claim carries a scope and an artifact hash, and the vocabulary is fixed: `proved_symbolic`, `proved_concrete`, `tested`, `refuted`, `unsupported`, `timeout`, `not_attempted`. An unqualified "verified" appears nowhere in this repository, this README included.
+The ground rules live in [`docs/02-TRUST.md`](docs/02-TRUST.md) and the backlog:
 
-The tree is published with hosts, serials and deployment paths removed — the technical content and the traps are kept, the infrastructure identity is not. `scripts/check-redacted.sh` runs inside the gate, so a reintroduced identifier fails the build rather than reaching anyone.
+- Every claim carries a scope and an artifact hash, and the vocabulary is fixed (the seven statuses above). An unqualified "verified" does not pass review.
+- Adding a theorem: general statement; register it in `WaveTheorem/Checks/AxiomAudit.auditedDecls` with its obligation text; `lake build` must print AUDIT PASS; add at least one **refusal** fixture in `Selftest.lean` — a positive test alone proves nothing about a checker's willingness to refuse (docs/02-TRUST.md §5).
+- Candidates supply *data*: JSON conforming to `schemas/`, never Lean source, tactic scripts, compiler flags, paths, shell strings or environment overrides (docs/02-TRUST.md §6).
+- The tree is published redacted — hosts, serials and deployment paths removed. `scripts/check-redacted.sh` and `scripts/doc-staleness-check.sh` run inside the gate, so a reintroduced identifier or a stale path claim fails the build rather than reaching anyone.
+- `make gate` is the whole check: proofs, axioms, certificates, fixtures, staleness, redaction.
 
 ## Licence
 
