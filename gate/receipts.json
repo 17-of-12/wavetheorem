@@ -25,7 +25,7 @@
     {
       "id": "r.backlog",
       "path": "docs/03-BACKLOG.md",
-      "sha256": "84d4dc3bce2684d55721c86572801ec3564e7335189bc2a0ff2d9d070b066172",
+      "sha256": "09a5736c3d9c3957a3c1a47e52d6ed86957792098e74944fd1d45688abb46fd6",
       "how": "sha256 of docs/03-BACKLOG.md as committed in this tree"
     },
     {
@@ -61,7 +61,7 @@
     {
       "id": "r.report_readme",
       "path": "third_party/report-001/README.md",
-      "sha256": "bea8fc6652935c8c6fc7a7c82d330fd9588f8986f16cda3f83b2c1906c5612ed",
+      "sha256": "c50eae3cb980e726952f4bdced7925efd7b6e1a33ad065299361baeb5a8c95f9",
       "how": "sha256 of third_party/report-001/README.md as committed in this tree"
     },
     {
@@ -79,25 +79,25 @@
     {
       "id": "r.kernels.g_dsp_zero_state",
       "path": "kernels/g_dsp_zero_state/certificates/manifest.json",
-      "sha256": "fe9c2411469027a4fb87be4d047d21df1715cc9b428e9f05f05c29f0cd490526",
+      "sha256": "68fa69cbcd58187b2a63f03d45b7590ea2d5612562359834317f86eb327ffc8b",
       "how": "sha256 of kernels/g_dsp_zero_state/certificates/manifest.json as committed in this tree"
     },
     {
       "id": "r.kernels.kvstore-paged-f16",
       "path": "kernels/kvstore-paged-f16/certificates/manifest.json",
-      "sha256": "e336b784a80820867277eb4af209734aa9f45c90f34317e0d08754c753c0f6ff",
+      "sha256": "1b6b74e74649133eaf4eb1ab2a020d309720cef9edf9214416552d55f27103cf",
       "how": "sha256 of kernels/kvstore-paged-f16/certificates/manifest.json as committed in this tree"
     },
     {
       "id": "r.kernels.kvstore-paged-f16-live",
       "path": "kernels/kvstore-paged-f16-live/certificates/manifest.json",
-      "sha256": "56fcc9cd493454b48dd3059dec0a6409a960f062c48ec53587f63605edea627b",
+      "sha256": "85eddc3d001ada4194d08852e6c30a3ad1c94a63352877aa23d2f78e1a833497",
       "how": "sha256 of kernels/kvstore-paged-f16-live/certificates/manifest.json as committed in this tree"
     },
     {
       "id": "r.kernels.kvstore-paged-indirect",
       "path": "kernels/kvstore-paged-indirect/certificates/manifest.json",
-      "sha256": "14e82e82d7dc6b55efca603641d96f66a6921f6bcae706d8948533fbbac7b00c",
+      "sha256": "497da143e1d0584576e7b7dd3dbf39b0529482a9e9ef7b91dc8f8ad41097009b",
       "how": "sha256 of kernels/kvstore-paged-indirect/certificates/manifest.json as committed in this tree"
     },
     {
@@ -115,7 +115,7 @@
     {
       "id": "r.kernels.strata-r9700",
       "path": "kernels/strata-r9700/certificates/manifest.json",
-      "sha256": "606d2f433244a2a982c7468659d7ade0a3210dffcf81acb9a81238bfa73e58cc",
+      "sha256": "e4b7835064b035307ae70deec8123cd16fcd4b8a30d20dcfe6adcabdab6306e7",
       "how": "sha256 of kernels/strata-r9700/certificates/manifest.json as committed in this tree"
     }
   ]
