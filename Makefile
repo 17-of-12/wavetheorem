@@ -1,4 +1,4 @@
-# Wave Theorem — release Makefile
+# WaveTheorem — release Makefile
 #
 # Four commands (see README "First five minutes"):
 #

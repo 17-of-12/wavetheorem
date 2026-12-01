@@ -1,6 +1,8 @@
-# Wave Theorem
+# WaveTheorem
 
-**Lean proofs of GPU kernel properties over Loom IR, with a pinned, recheckable verifier patch — every claim labelled, every gate reproducible from this tree.**
+**Proof-guided GPU kernel engineering.** Lean 4 proofs of AMD RDNA kernel properties over Loom IR, a
+pinned and recheckable verifier patch, and a CPU-only gate — every claim labelled, every number reproducible
+from this tree.
 
 A research project by **[17 of 12](https://github.com/17-of-12)**.
 
@@ -12,7 +14,7 @@ A research project by **[17 of 12](https://github.com/17-of-12)**.
 
 ## What this is
 
-The Lean/verification half of the wave-theorem kernel programme, as a
+The Lean/verification half of the wavetheorem kernel programme, as a
 self-contained release:
 
 - **The library.** `WaveTheorem/` plus `WaveTheorem.lean` (27 files, 256
@@ -68,7 +70,7 @@ self-contained release:
 ## First five minutes
 
 ```bash
-git clone <this repo> && cd wave-theorem
+git clone <this repo> && cd wavetheorem
 make deps     # elan (if missing) + BOTH Lean toolchains + pinned LARK
               # clone at BASE_COMMIT + patch applied + lark-CLI venv
 make          # = make build + make gate

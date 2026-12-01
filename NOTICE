@@ -1,6 +1,6 @@
 NOTICE
 
-Wave Theorem — Lean proofs of GPU kernel properties over Loom IR, with a
+WaveTheorem — Lean proofs of GPU kernel properties over Loom IR, with a
 pinned, re-checkable verifier patch. A research project by 17 of 12 Research.
 
 Split license (see LICENSE):
