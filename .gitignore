@@ -1,8 +1,21 @@
-# WaveTheorem release tree
 .lake/
-tmp/
+*.olean
+*.ilean
+*.c
+*.trace
+*.hash
+*.rsp
 __pycache__/
 *.pyc
-.venv-lark/
-third_party/lark/
-.pytest_cache/
+artifacts/
+out/
+tmp/
+
+# Local backups, redistributables and evidence tarballs (not sources)
+backups/*.bundle
+dist/
+*.tar.gz
+artifacts/
+
+# Operational log written by the nightly backup cron; contents are not source
+backups/repo-backup-cron.log

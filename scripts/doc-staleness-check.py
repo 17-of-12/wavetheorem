@@ -2,13 +2,8 @@
 """doc-staleness-check core — invoked by scripts/doc-staleness-check.sh.
 
 Reads DS_ROOT (repo root), DS_ALLOW (allowlist path), DS_HOME (home dir for ~ and
-for locating the pinned rocjitsu source tree) from the environment. Prints loud
+for locating the rocjitsu source tree) from the environment. Prints loud
 PASS/SKIP/FAIL per class and exits 0 (pass) / 1 (fail) / 2 (parse error).
-
-Release-tree notes: the pinned verifier checkout lives at third_party/lark
-(`make deps`), with the parent project's tmp/lark layout kept as a fallback;
-the deployment ledger does not ship in this tree, so the [hash] class
-reports SKIP (loudly) instead of failing when it is absent.
 
 Classes:
   [path]          backticked path claims must exist in a known tree or be allowlisted
@@ -26,18 +21,14 @@ ROOT   = os.environ["DS_ROOT"]
 ALLOW  = os.environ.get("DS_ALLOW", os.path.join(ROOT, "scripts", "doc-staleness-allow.txt"))
 HOME_  = os.environ.get("DS_HOME", os.path.expanduser("~"))
 INKLING = os.path.normpath(os.path.join(ROOT, "..", "inkling"))
-# The pinned verifier checkout: third_party/lark (what `make deps` produces),
-# with the parent project's tmp/lark layout kept as a fallback.
-LARK    = os.path.join(ROOT, "third_party", "lark")
-if not os.path.isdir(LARK):
-    LARK = os.path.join(ROOT, "tmp", "lark")
+LARK    = os.path.join(ROOT, "tmp", "lark")
 ROCSRC  = os.path.normpath(os.path.join(HOME_, "rocjitsu-[emulator-host]",
                                         "src", "rocm-systems", "emulation", "rocjitsu"))
 
 TREES = [("this repo", ROOT),
          ("inkling tree", INKLING),
-         (f"verifier tree ({os.path.relpath(LARK, ROOT)})", LARK),
-         ("rocjitsu source (pinned checkout)", ROCSRC)]
+         ("verifier tree (tmp/lark)", LARK),
+         ("rocjitsu source ([emulator-host])", ROCSRC)]
 PRUNE = {ROOT: [".git", ".lake", "out", "dist", "__pycache__", ".pytest_cache"],
          INKLING: [".git", "node_modules", "__pycache__"],
          LARK: [".git", ".lake", ".pytest_cache"],
@@ -111,7 +102,7 @@ PATH_TAIL = re.compile(
 PREFIX_RE  = re.compile(r"^(?P<t>[a-z][a-z0-9-]*):(?P<rest>.+)$")
 PLACEHOLD  = re.compile(r"[<>$*…]|(\.\.\.)")
 PROTOCOL   = re.compile(r"^(?:https?|mailto|ssh|git|sha256|sha)[:,@]")
-REMOTE_ABS = re.compile(r"^/(?:opt/loom|opt/llama)")
+REMOTE_ABS = re.compile(r"^/(?:opt/loom|opt/llama|home/[user]/deploy|home/[user]/loom)")
 
 p1 = dict(claims=0, ok=0, exempt=0, miss=0, remote=0, external=0, absent=0, placeholder=0)
 ext_names = set()
@@ -124,8 +115,8 @@ def resolve(p, docdir):
             if tfiles[INKLING] is None:
                 return "absent-tree"
             return "ok" if os.path.exists(os.path.join(INKLING, rest)) else "miss"
-        # Redacted remote-tree shorthands ([gpu-host]:...) never parse here;
-        # any other name:path shorthand skips as an external reference.
+        if t == "[gpu-host]":
+            return "remote"
         return "external"
     if p.startswith("~"):
         if os.path.exists(os.path.join(HOME_, p[2:])):
@@ -216,10 +207,8 @@ if os.path.isfile(os.path.join(ROOT, ledger_rel)):
     ledger = open(os.path.join(ROOT, ledger_rel), encoding="utf-8").read()
 p2 = dict(claims=0, ok=0, bad=0)
 if ledger is None:
-    # The deployment ledger is live deployment state and does not ship in the
-    # release tree: with no ledger there is nothing to check hashes against.
-    print(f"doc-staleness SKIP [hash]: {ledger_rel} absent (live deployment state "
-          f"is not distributed); deployed-program hash claims are not checked")
+    fail("parse", ledger_rel,
+         "missing — the [hash] class cannot verify deployed-program claims")
 else:
     for f in corpus:
         rel = os.path.relpath(f, ROOT)
@@ -239,9 +228,7 @@ else:
 # ---------------------------------------------------------------- class 3 --------
 NINST   = re.compile(r"not installed|is not available|absent on", re.I)
 CMD_TOK = re.compile(r"`([A-Za-z][A-Za-z0-9_+.-]*)`")
-REMOTE  = re.compile(r"on \[(?:gpu|emulator|llm|strix)-host\]|on \[host-b\]"
-                     r"|on \[local-ai-service\]|\[ip\]"
-                     r"|\b(?:10|192\.168|172\.(?:1[6-9]|2[0-9]|3[01]))\.", re.I)
+REMOTE  = re.compile(r"on [gpu-host]|192\.168\.4\.|on [emulator-host]", re.I)
 p3 = dict(lines=0, verified=0, bad=0, skip_remote=0, skip_nocmd=0)
 for f in corpus:
     rel = os.path.relpath(f, ROOT)
@@ -288,10 +275,9 @@ OUTER_PIN    = pin_version(os.path.join(ROOT, "lean-toolchain"), r"4\.(\d+)(?:\.
 VERIFIER_PIN = pin_version(os.path.join(LARK, "lean", "lean-toolchain"), r"4\.(\d+)(?:\.(\d+))?")
 SDK_PIN      = pin_version(os.path.join(ROOT, "reference", "hrx-system"), r"(\d+)\.(\d+)(?:\.(\d+))?")
 
-VER_CTX   = re.compile(r"verifier|third_party/lark|tmp/lark|harsh-nod|upstream|\bLark\b", re.I)
+VER_CTX   = re.compile(r"verifier|tmp/lark|harsh-nod|upstream|\bLark\b", re.I)
 OUT_CTX   = re.compile(r"our repo|outer repo|this repo|\bours\b|our Lean stack|on this box"
                        r"|pinned in `?lean-toolchain", re.I)
-VERIFIER_PIN_REL = os.path.relpath(os.path.join(LARK, "lean", "lean-toolchain"), ROOT)
 LEAN_VER  = re.compile(r"4\.(\d+)(?:\.(\d+))?")
 LEAN_WORD = re.compile(r"Lean|lean|toolchain|elan", re.I)
 SDK_CTX   = re.compile(r"hrx_loom|hrx-system|\bSDK\b|loom-compile", re.I)
@@ -324,12 +310,12 @@ for f in corpus:
             lv = LEAN_VER.findall(cl)
             if lv and LEAN_WORD.search(cl):
                 if VER_CTX.search(cl):
-                    target, pin, which = "verifier tree", VERIFIER_PIN, VERIFIER_PIN_REL
+                    target, pin, which = "verifier tree", VERIFIER_PIN, "tmp/lark/lean/lean-toolchain"
                 elif OUT_CTX.search(cl):
                     target, pin, which = "outer repo", OUTER_PIN, "lean-toolchain"
                 elif "lean-toolchain" in cl:
                     if is_table and VER_CTX.search(line) and not OUT_CTX.search(line):
-                        target, pin, which = "verifier tree", VERIFIER_PIN, VERIFIER_PIN_REL
+                        target, pin, which = "verifier tree", VERIFIER_PIN, "tmp/lark/lean/lean-toolchain"
                     else:
                         target, pin, which = "outer repo", OUTER_PIN, "lean-toolchain"
                 else:

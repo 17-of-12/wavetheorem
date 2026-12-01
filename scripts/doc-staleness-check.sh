@@ -6,34 +6,33 @@
 #
 #   [path]          every absolute or repo-relative path written in backticks that looks
 #                   like a file (*.py *.sh *.lean *.md *.loom *.json *.c *.h) must exist
-#                   in one of the known trees (this repo, the sibling inkling tree, the
-#                   pinned verifier tree third_party/lark, the pinned rocjitsu source
-#                   checkout under $HOME), or be named in
+#                   in one of the known trees (this repo, the inkling tree, the verifier
+#                   tree tmp/lark, the rocjitsu source on [emulator-host]), or be named in
 #                   scripts/doc-staleness-allow.txt with a reason. Exemptions are narrow
-#                   (a path, never a glob) and their count is printed. Redacted home
-#                   paths ([user-home]/...) are not path claims at all.
+#                   (a path, never a glob) and their count is printed.
 #   [hash]          any 12+ hex hash that the doc names as a deployed program (line
 #                   context: "deployed program/prepare", "rollback #", "live program",
 #                   /opt/loom/..., `llm.loom`, `prepare.loom` within 80 chars before the
-#                   hash) must appear in docs/34-DEPLOYMENT-LEDGER.md. That ledger is
-#                   live deployment state and does NOT ship in this release tree, so
-#                   this class reports SKIP (loudly) when the ledger is absent.
+#                   hash) must appear in docs/34-DEPLOYMENT-LEDGER.md. The live
+#                   hash-vs-[gpu-host] part stays in scripts/deploy-ledger-check.sh; this
+#                   class only checks doc claims against the ledger's written record.
 #   [not-installed] a doc line matching "not installed|is not available|absent on" that
 #                   names a command is re-verified with `command -v` — a host-local
 #                   claim that the command actually exists is a contradiction. Remote
-#                   claims ("on [gpu-host]", [ip]) SKIP loudly: no network in the CPU gate.
+#                   claims ("on [gpu-host]", 192.168.4.x) SKIP loudly, like the ledger check
+#                   does when [gpu-host] is unreachable: no network in the CPU gate.
 #   [pin]           doc assertions of pinned versions (Lean toolchain, hrx_loom SDK)
 #                   are compared against the pin files: lean-toolchain,
-#                   third_party/lark/lean/lean-toolchain, reference/hrx-system. A missing pin
+#                   tmp/lark/lean/lean-toolchain, reference/hrx-system. A missing pin
 #                   file is a loud SKIP (fail-open on absence); a contradiction with an
 #                   existing pin file is a FAIL (fail-closed).
 #
 # Known-tree resolution for `name:path` shorthand: `inkling:...` resolves against
-# ../inkling; any other `repo:file` skips as an external reference (the survey repos
-# of docs/24 are not vendored).
+# ../inkling, `[gpu-host]:...` skips (remote), any other `repo:file` skips as an external
+# reference (the 16 survey repos of docs/24 are not vendored).
 #
-# Behavior: loud PASS with per-class counts, loud SKIP for absent artefacts,
-# loud FAIL with file, line and both values.
+# Behavior mirrors scripts/deploy-ledger-check.sh: loud PASS with per-class counts,
+# loud SKIP for absent artefacts, loud FAIL with file, line and both values.
 #
 # Usage:
 #   doc-staleness-check.sh            run the gate on this repo
@@ -71,35 +70,27 @@ fi
 CORE="scripts/doc-staleness-check.py"
 
 if [ "$SELF_TEST" -eq 1 ]; then
-  # README + the pin files + a synthetic ledger, copied into a temp root under a
-  # hermetic fake HOME, so the docs' real path claims resolve against the real
-  # files and the known search trees exist as empty/controlled trees. Every
-  # search tree must EXIST in the temp root: an absent tree makes the [path]
-  # class skip unresolvable claims as "tree absent", which would let the
-  # injected ghost-path claim pass. One false claim per class is appended to
-  # the README copy; the gate must fail on each, naming its class.
+  # Two real docs + the pin files, copied into a temp root under a hermetic fake HOME
+  # so the four search trees (this repo, sibling inkling, tmp/lark, rocjitsu source)
+  # all exist as empty/controlled trees. One false claim per class is appended to the
+  # README copy; the gate must fail on each, naming its class.
   T=$(mktemp -d "${TMPDIR:-/tmp}/doc-staleness-selftest.XXXXXX") || exit 2
   trap 'rm -rf "$T"' EXIT
   REPO="$T/repo"
-  mkdir -p "$REPO/docs" "$REPO/reference" "$REPO/third_party/lark/lean" \
+  mkdir -p "$REPO/docs" "$REPO/reference" "$REPO/tmp/lark/lean" \
            "$T/inkling" \
            "$T/home/rocjitsu-[emulator-host]/src/rocm-systems/emulation/rocjitsu"
   cp "$ROOT/README.md" "$REPO/README.md" || exit 2
+  cp "$ROOT/docs/34-DEPLOYMENT-LEDGER.md" "$REPO/docs/34-DEPLOYMENT-LEDGER.md" || exit 2
   if [ -f "$ROOT/lean-toolchain" ]; then
     cp "$ROOT/lean-toolchain" "$REPO/lean-toolchain"
   else
     echo "leanprover/lean4:v4.36.0" > "$REPO/lean-toolchain"
   fi
-  # Stub of the pinned verifier checkout: the [path] class needs the tree to
-  # exist (see above); its toolchain pin keeps the verifier [pin] class live.
-  echo "leanprover/lean4:v4.19.0" > "$REPO/third_party/lark/lean/lean-toolchain"
+  if [ -f "$ROOT/tmp/lark/lean/lean-toolchain" ]; then
+    cp "$ROOT/tmp/lark/lean/lean-toolchain" "$REPO/tmp/lark/lean/lean-toolchain"
+  fi
   echo "0.3.0" > "$REPO/reference/hrx-system"
-  # The release tree ships no live ledger: a synthetic one keeps the [hash]
-  # class live in the selftest.
-  cat > "$REPO/docs/34-DEPLOYMENT-LEDGER.md" <<'LEDGER'
-| row one (2026-11-28) | current | `113c95b7adade76d30b68366caa995cc6cb3f1c80c0caeb0553ffc9cc4238224` |
-| row two (2026-11-27) | superseded | `3a111c8a5efd8251e3546dd8dddf53d927873cef95058952f89bd7c6502e4d54` |
-LEDGER
   {
     echo ""
     echo 'Self-test: the module `ghost/selftest_ghost_module_xyz.py` lives in this repo.'
@@ -107,7 +98,6 @@ LEDGER
     echo 'Self-test: the `bash` shell is not installed on this machine.'
     echo 'Self-test: the outer repo builds with Lean 4.99.9 (pinned in lean-toolchain).'
   } >> "$REPO/README.md"
-  [ -s "$REPO/README.md" ] || exit 2
 
   OUT=$(DS_ROOT="$REPO" DS_ALLOW="$REPO/scripts/doc-staleness-allow.txt" \
         DS_HOME="$T/home" HOME="$T/home" \

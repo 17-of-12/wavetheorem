@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# gate-detached — run the CPU gate detached, then collect or stop it by the
+# recorded PID.
+#
+# Closes trap 40: `pkill -f cpu-only-check.sh` from a wrapper whose own
+# command line contains that pattern kills the wrapper itself (SIGTERM 143,
+# no output, no verdict). This tool records the gate's PID at launch, and
+# every later operation matches that recorded PID — verifying the process is
+# still the gate before touching it. Nothing here ever pkills by pattern.
+#
+# Usage:
+#   bin/gate-detached              launch the gate under setsid (detached from
+#                                  this shell); print the run-scoped log path
+#                                  and the PID
+#   bin/gate-detached wait PID     poll the recorded PID (bounded by
+#                                  GATE_WAIT_TIMEOUT, default 7200 s) until it
+#                                  exits, then print the gate's exit code and
+#                                  the log tail; also usable after the fact
+#                                  to collect a finished run
+#   bin/gate-detached kill PID     terminate exactly that PID — and only its
+#                                  process group — after verifying the
+#                                  command line still names the gate
+#
+# Exit codes: launch 0/2 · wait: the gate's exit code (125 = the recorded
+# status is missing, e.g. the wrapper was SIGKILLed) · kill 0/1/2.
+set -uo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+
+die() { echo "gate-detached FAIL [$1]: $2" >&2; exit "${3:-2}"; }
+
+cmd=${1:-}
+case "$cmd" in
+  "")
+    LOGDIR=$(mktemp -d "${TMPDIR:-/tmp}/gate-detached.XXXXXX") || die mktemp "cannot create a run-scoped log dir"
+    LOG="$LOGDIR/gate.log"
+    STATUS="$LOGDIR/status"
+    # setsid: the wrapper becomes a session+group leader, so its PID names the
+    # whole gate process group (wrapper, gate, lake/lean children). The status
+    # file records the gate's exit code even when the gate itself fails.
+    setsid bash -c "cd '$ROOT' && bash scripts/cpu-only-check.sh > '$LOG' 2>&1; rc=\$?; echo \$rc > '$STATUS'; exit \$rc" &
+    PID=$!
+    echo "$PID" > "$LOGDIR/pid"   # wait/kill recover the run dir by this marker
+    # Verify the recorded PID really is the gate before printing it (if setsid
+    # had to fork, $! would be a dead wrapper — fail closed, not a lucky print).
+    sleep 1
+    if ! kill -0 "$PID" 2>/dev/null; then
+      rm -rf "$LOGDIR"
+      die launch-verify-failed "recorded PID $PID is already dead (setsid forked?); nothing was launched"
+    fi
+    CMDLINE=$(tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null || true)
+    case "$CMDLINE" in
+      *cpu-only-check.sh*) ;;
+      *) rm -rf "$LOGDIR"; die launch-verify-failed "recorded PID $PID is not the gate: $CMDLINE" ;;
+    esac
+    echo "gate-detached: started (setsid, detached from this shell)"
+    echo "gate-detached: log:  $LOG"
+    echo "gate-detached: pid:  $PID"
+    echo "gate-detached: collect with: bin/gate-detached wait $PID"
+    echo "gate-detached: stop with:    bin/gate-detached kill $PID"
+    ;;
+  wait|kill)
+    PID=${2:-}
+    case "$PID" in
+      ''|*[!0-9]*) die usage "bin/gate-detached $cmd <PID> — the PID printed at launch" ;;
+    esac
+    ALIVE=0
+    kill -0 "$PID" 2>/dev/null && ALIVE=1
+    # Refuse to act on a PID that is not the gate: the recorded PID must still
+    # be alive (kill) or have been the gate (wait); a recycled PID naming some
+    # other process is a named refusal, not a lucky kill.
+    if [ "$ALIVE" -eq 1 ]; then
+      CMDLINE=$(tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null || true)
+      case "$CMDLINE" in
+        *cpu-only-check.sh*) ;;
+        *) die pid-not-gate "PID $PID is alive but is not the gate: $CMDLINE" ;;
+      esac
+    elif [ "$cmd" = kill ]; then
+      die pid-gone "PID $PID is not running; nothing to kill (use 'wait' to collect the log)"
+    fi
+
+    if [ "$cmd" = wait ]; then
+      LIMIT=${GATE_WAIT_TIMEOUT:-7200}
+      start=$SECONDS
+      while [ "$ALIVE" -eq 1 ]; do
+        [ $((SECONDS - start)) -le "$LIMIT" ] || die wait-timeout "PID $PID still running after ${LIMIT}s (GATE_WAIT_TIMEOUT to change it)"
+        sleep 2
+        kill -0 "$PID" 2>/dev/null || ALIVE=0
+      done
+      # Recover the run-scoped dir by the pid marker written at launch (a
+      # pid file present but status missing means the wrapper died before it
+      # could record an exit code).
+      STATUS_FILE=""
+      LOG_FILE=""
+      PID_FILE=""
+      CANDIDATES=$(ls -dt "${TMPDIR:-/tmp}"/gate-detached.* 2>/dev/null | head -10) || true
+      for D in $CANDIDATES; do
+        if [ -f "$D/pid" ] && [ "$(cat "$D/pid" 2>/dev/null)" = "$PID" ]; then
+          PID_FILE="$D/pid"; LOG_FILE="$D/gate.log"; STATUS_FILE="$D/status"; break
+        fi
+      done
+      if [ -z "${PID_FILE:-}" ]; then
+        echo "gate-detached FAIL [run-dir-missing]: PID $PID exited but no run dir with its pid marker was found under ${TMPDIR:-/tmp}/gate-detached.*"
+        exit 125
+      fi
+      if [ ! -f "$STATUS_FILE" ]; then
+        echo "gate-detached: PID $PID exited but recorded no status (wrapper SIGKILLed mid-run?)"
+        echo "--- log tail ($LOG_FILE) ---"
+        [ -f "$LOG_FILE" ] && tail -25 "$LOG_FILE"
+        echo "gate-detached FAIL [status-missing]: no exit code recorded for PID $PID"
+        exit 125
+      fi
+      RC=$(cat "$STATUS_FILE")
+      case "$RC" in
+        0) VERDICT="gate GREEN (exit 0)" ;;
+        *) VERDICT="gate FAILED (exit $RC)" ;;
+      esac
+      echo "gate-detached: $VERDICT"
+      echo "--- log tail ($LOG_FILE) ---"
+      tail -25 "$LOG_FILE"
+      [ "$RC" -eq 0 ]
+      exit "$RC"
+    fi
+
+    # kill
+    kill -TERM -- "-$PID" 2>/dev/null || kill -TERM "$PID"
+    start=$SECONDS
+    while kill -0 "$PID" 2>/dev/null; do
+      [ $((SECONDS - start)) -le 30 ] || {
+        echo "gate-detached FAIL [kill-incomplete]: PID $PID still alive 30 s after TERM; decide yourself (no pattern match was used)"
+        exit 1
+      }
+      sleep 1
+    done
+    echo "gate-detached: PID $PID (and its group) terminated by recorded PID — no pattern kill was used"
+    ;;
+  *)
+    die usage "unknown command '$cmd' (expected: none, wait, kill)"
+    ;;
+esac

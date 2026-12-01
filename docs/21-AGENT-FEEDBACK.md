@@ -56,7 +56,7 @@ it, which is a signal to build the tool rather than document the workaround agai
 | 2026-11-25 | SWA sibling variant | missing doc | kernel definition line numbers had to be recovered with `awk` over line ranges | accepted — `docs/20` generated index, `scripts/kernel-index.sh` |
 | 2026-11-25 | SWA sibling variant | missing fact | layer-count arithmetic (24 physical / 48 visits / 40 sliding) cost eight greps | accepted — AGENTS.md §4 with citations |
 
-| 2026-11-25 | orchestrator (me) | missing fact | the [gpu-host] test card was described as "a quiet-card window" instead of naming the one R9700 that runs Inkling (serial `[serial]`, BDF `[bdf]`) | accepted — AGENTS.md §1 now carries the GPU table, the ssh recipe, the unit, the port and the restore rule |
+| 2026-11-25 | orchestrator (me) | missing fact | the [gpu-host] test card was described as "a quiet-card window" instead of naming the one R9700 that runs Inkling (serial `DF296AE94FA9916A`, BDF `64:00.0`) | accepted — AGENTS.md §1 now carries the GPU table, the ssh recipe, the unit, the port and the restore rule |
 
 | 2026-11-26 | batch window | process | the window ran 20 clean runs and reported "+3.3%" from a ratio of per-arm means; the pre-registered per-round statistic says void (mean rho_B 0.9691, n=1, null gates fail 5-6x) | accepted — trap 20 (rules are computed by script and pasted) and trap 21 (within-session repeatability is ~2.5%, so 1-3% needs >=16 adjacent pairs) |
 | 2026-11-26 | batch window | tooling | `serve-variant.sh` had two fail-open defects: wrong drop-in directory name and a hardcoded ExecStart dropping device/pool flags | accepted — fixed in the window's own commit with selftest 6->11 cases; first real use of the safety tooling is what found them |

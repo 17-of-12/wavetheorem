@@ -32,10 +32,10 @@ New input language `language: "loom"` for the pinned verifier:
 | `examples/loom_zero_state/` | 3 files | end-to-end example at reduced shape |
 | `tests/test_loom.py` | 133 | 11 tests: 1 positive certificate + 10 refusals |
 
-Patch: `[project-home]/projects/lean-kernel/third_party/lark-patch/lark-loom-v0.patch`
+Patch: `[project-home]/third_party/lark-patch/lark-loom-v0.patch`
 (930 lines), base commit in `third_party/lark-patch/BASE_COMMIT`
 (`0911ad6ec09aea6bc9dd37ae4526165a531e62c1`). Working tree:
-`[project-home]/projects/lean-kernel/tmp/lark` (4 GB checkout; the patch is the
+`[project-home]/tmp/lark` (4 GB checkout; the patch is the
 artifact, not the tree).
 
 **Status of the example:** `lark verify` → `VERIFIED` (3.4 s), `lark check` →

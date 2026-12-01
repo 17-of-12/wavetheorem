@@ -1,0 +1,16 @@
+name = "verifier-port"
+defaultTargets = ["Lark", "WaveKv"]
+
+# Lean 4.19 / Lake 5.0.0 toml: library targets are `[[lean_lib]]` (not
+# `[[library]]`, which Lake 5 does not decode); a library's modules are
+# selected with `globs` ("Lark.+" = all submodules of Lark). The package root
+# is the source directory (the `Lark/` and `WaveKv/` subdirectories are the
+# module trees; there is no root module of either library).
+
+[[lean_lib]]
+name = "Lark"
+globs = ["Lark.+"]
+
+[[lean_lib]]
+name = "WaveKv"
+globs = ["WaveKv.+"]

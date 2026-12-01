@@ -29,7 +29,7 @@
     "not_protected": [
         "the oleans of our own modules (content-addressed by lake, but rebuilt under a new toolchain)",
         "upstream moves of the v4.36.0-rc* refs (different refs; only the release tag is pinned here)",
-        "the pinned verifier checkout (third_party/lark), which pins its own ref (leanprover/lean4:v4.19.0)",
+        "the tmp/lark verifier tree, which pins its own ref (leanprover/lean4:v4.19.0)",
         "a future Lean release: pinning this ref does not stop us upgrading, it only stops silent drift of the ref we use"
     ]
 }

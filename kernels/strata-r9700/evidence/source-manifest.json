@@ -1,6 +1,6 @@
 {
  "generated_utc": "2026-11-28",
- "host": "[host-machine]",
+ "host": "[user]-Venus-series",
  "upstream": {
   "repo": "Niko1221/Strata",
   "tag": "v0.2.23",

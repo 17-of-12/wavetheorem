@@ -26,7 +26,7 @@ The scratchpad is a workshop, not a dependency.
 ## Setup (reproducible)
 
 ```bash
-cd [project-home]/projects/lean-kernel/tmp/mathlib-lab
+cd [project-home]/tmp/mathlib-lab
 printf 'leanprover/lean4:v4.19.0' > lean-toolchain
 # lakefile.toml: require mathlib at rev c44e0c8e…
 MATHLIB_NO_CACHE_ON_UPDATE=1 lake update

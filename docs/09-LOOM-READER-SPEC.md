@@ -15,11 +15,11 @@ reason.
 | Its certificate re-checks | `lark check tmp/cert-vector-add` → `VERIFIED: source binding, model, proofs, and axiom audit rechecked` |
 | It already runs **wave32** | `report.json` task geometry shows `"warp": 32`; axioms are `propext, Quot.sound` (`race_free` depends on none) |
 | Dual toolchains coexist | upstream is pinned to Lean `v4.19.0` (`tmp/lark/lean-toolchain`); our repo is `v4.36.0`. Both installed via elan |
-| Working checkout | `[project-home]/projects/lean-kernel/tmp/lark` (git, pinned commit `0911ad6`) |
-| Python env | `[project-home]/projects/lean-kernel/tmp/venv-lark/bin/lark` (editable install of that checkout) |
+| Working checkout | `[project-home]/tmp/lark` (git, pinned commit `0911ad6`) |
+| Python env | `[project-home]/tmp/venv-lark/bin/lark` (editable install of that checkout) |
 
 Real Loom kernels already extracted as fixtures:
-`[project-home]/projects/lean-kernel/fixtures/loom/`
+`[project-home]/fixtures/loom/`
 - `g_dsp_zero_state.raw.loom` — **17 lines, purely scalar**, masked store. First target.
 - `g_ink_slot_to_slot.raw.loom` — 29 lines, uses `vector<4xf32>` → **refusal** in v0.
 - `g_ink_slot_to_buf-and-add.raw.loom`, `g_kv_offset.raw.loom` — more shapes, later.
@@ -92,7 +92,7 @@ Never drop an op, never approximate one.
 - `warp` = 32 for Loom (RDNA4 wave32). Do not accept a different default.
 - `fuel` = from task.json as today.
 
-## 5. Files to create / modify (all under `[project-home]/projects/lean-kernel/tmp/lark`)
+## 5. Files to create / modify (all under `[project-home]/tmp/lark`)
 
 **New**
 - `lark_kernels/loom.py` — the Reader. Mirror the shape of `lark_kernels/ptx.py`
@@ -132,7 +132,7 @@ fails for a reason you can show in a log (if so, stop and report instead).
       `{propext, Classical.choice, Quot.sound}` and whose task geometry shows `warp: 32`.
 - [ ] Refusal scenarios 2–9 each fail with the named code and create no
       certificate directory.
-- [ ] `git -C [project-home]/projects/lean-kernel/tmp/lark diff --stat` touches only
+- [ ] `git -C [project-home]/tmp/lark diff --stat` touches only
       the files listed in §5.
 - [ ] No `sorry`, no `native_decide`, no edits under `lean/`.
 - [ ] `tests/test_lark.py` unchanged and passing.
@@ -194,7 +194,7 @@ The v0 surface in §3 was binding-refusing every real kernel in the queue
 before examining a single op (`g_ink_attention_flash2_ts2_rdna4`, 64,430
 bytes: 15 launch arguments, layout-parameterised views, symbolic launch
 config). The following extensions were added to the pinned implementation in
-`[project-home]/projects/lean-kernel/tmp/lark`, each fail-closed as before; §3
+`[project-home]/tmp/lark`, each fail-closed as before; §3
 stays the baseline, this section extends it.
 
 ### 11.1 `i32` scalar launch arguments (2026-11-25)

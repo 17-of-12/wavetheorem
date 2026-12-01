@@ -24,23 +24,19 @@ cd "$ROOT"
 export PATH="$HOME/.elan/bin:$PATH"
 
 PORT=verifier-port
-LARK=third_party/lark
-[ -d "$LARK/.git" ] || LARK=tmp/lark
-LARK_LEAN="$LARK/lean"
+LARK=tmp/lark
+LARK_LEAN=tmp/lark/lean
 ALLOWED_AXIOMS="propext Classical.choice Quot.sound"
 
 skip() { echo "campaign-419: SKIP ($1)"; exit 0; }
 fail() { echo "campaign-419: FAIL ($1)"; exit 1; }
 
-# The port lives in the parent project; this release tree does not ship it,
-# so the check SKIPs (loudly) rather than failing when it is absent.
-[ -f "$PORT/lakefile.toml" ] \
-  || skip "verifier-port/ is not distributed in this release tree (the campaign KV port lives in the parent project)"
 command -v elan >/dev/null 2>&1 || skip "elan not on PATH"
 elan toolchain list 2>/dev/null | grep -q "leanprover/lean4:v4.19.0" \
   || skip "Lean 4.19 toolchain not installed (refusing to download)"
+[ -f "$PORT/lakefile.toml" ] || fail "$PORT is missing its lakefile.toml"
 if [ ! -d "$LARK/.git" ] && [ ! -f "$LARK_LEAN/lakefile.toml" ]; then
-  skip "no pinned verifier checkout at $LARK (see docs/07)"
+  skip "no pinned verifier checkout at tmp/lark (see docs/07)"
 fi
 
 # --- build the port, bounded at 300 s -------------------------------------
@@ -79,7 +75,7 @@ if [ -f "$LARK_LEAN/lakefile.toml" ] || [ -f "$LARK_LEAN/lakefile.lean" ]; then
     || fail "lake build Lark.Indirect in the verifier tree"
   audit2=$( cd "$LARK_LEAN" && timeout 300 lake env lean "$audit_file" 2>&1 ) \
     || fail "axiom audit (LarkIndirect.UniqueWriter_of_pageTable)"
-  check_axioms LarkIndirect.UniqueWriter_of_pageTable "$audit2" "$LARK_LEAN"
+  check_axioms LarkIndirect.UniqueWriter_of_pageTable "$audit2" "tmp/lark"
 else
   fail "verifier checkout present but its lean/ project is missing"
 fi

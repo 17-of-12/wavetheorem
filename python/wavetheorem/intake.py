@@ -41,21 +41,9 @@ ROOT = Path(__file__).resolve().parents[2]
 SCHEMAS = ROOT / "schemas"
 TEMPLATE = ROOT / "kernels" / "_template"
 
-# Pinned Loom Reader (docs/09 §1). Read-only: intake never writes under the
-# checkout or the venv. The release layout is third_party/lark + .venv-lark
-# (what `make deps` produces); the parent project's tmp/lark + tmp/venv-lark
-# layout is kept as a fallback.
-def _first_existing(*cands: Path) -> Path:
-    for c in cands:
-        if c.exists():
-            return c
-    return cands[0]
-
-
-LARK_CHECKOUT = _first_existing(ROOT / "third_party" / "lark", ROOT / "tmp" / "lark")
-LARK_VENV_PYTHON = _first_existing(
-    ROOT / ".venv-lark" / "bin" / "python", ROOT / "tmp" / "venv-lark" / "bin" / "python"
-)
+# Pinned Loom Reader (docs/09 §1). Read-only: intake never writes under tmp/.
+LARK_CHECKOUT = ROOT / "tmp" / "lark"
+LARK_VENV_PYTHON = ROOT / "tmp" / "venv-lark" / "bin" / "python"
 
 REPORT_KIND = "wavetheorem-admission-report"
 
@@ -570,47 +558,32 @@ def _check_binding(
     if not isinstance(proof, dict):
         return refuse("binding-proof", "source-extraction binding requires a proof record")
 
-    external = bool(src.get("external"))
     program_path = Path(str(src.get("program_path", "")))
-    program_bytes = None
-    if external:
-        # The source program is not co-distributed in this (redacted) tree:
-        # the extraction record is verified for completeness and form, and
-        # the local kernel slice, the contract pointer and the proof file
-        # below remain fully checked; the program digest and the line ranges
-        # are recorded but cannot be re-verified against the absent file.
-        for field in ("program_path", "program_sha256", "line_ranges", "slice_sha256"):
-            if src.get(field) in (None, "", []):
-                return refuse("source-binding", f"external source binding is missing {field!r}")
-        if not re.fullmatch(r"[0-9a-f]{64}", str(src.get("program_sha256", ""))):
-            return refuse("source-binding", "program_sha256 must be a 64-hex digest")
-        actual_program = str(src.get("program_sha256"))
-    else:
-        if not program_path.is_absolute():
-            return refuse("source-binding", f"program_path must be absolute, got {str(program_path)!r}")
-        try:
-            st = program_path.stat()
-        except OSError as e:
-            return refuse("source-binding", f"program file unreadable: {program_path} ({e.strerror or e})")
-        if not stat.S_ISREG(st.st_mode):
-            return refuse("source-binding", f"program_path is not a regular file: {program_path}")
-        if st.st_size > PROGRAM_SIZE_CAP:
-            return refuse(
-                "source-binding",
-                f"program file is {st.st_size} bytes, above the {PROGRAM_SIZE_CAP}-byte cap",
-            )
-        try:
-            program_bytes = program_path.read_bytes()
-        except MemoryError:
-            return refuse("source-binding", f"program file too large to read: {program_path}")
-        except OSError as e:
-            return refuse("source-binding", f"program file unreadable: {program_path} ({e.strerror or e})")
-        actual_program = hashlib.sha256(program_bytes).hexdigest()
-        if actual_program != src.get("program_sha256"):
-            return refuse(
-                "source-binding",
-                f"program sha256 mismatch (manifest {src.get('program_sha256')}, file {actual_program})",
-            )
+    if not program_path.is_absolute():
+        return refuse("source-binding", f"program_path must be absolute, got {str(program_path)!r}")
+    try:
+        st = program_path.stat()
+    except OSError as e:
+        return refuse("source-binding", f"program file unreadable: {program_path} ({e.strerror or e})")
+    if not stat.S_ISREG(st.st_mode):
+        return refuse("source-binding", f"program_path is not a regular file: {program_path}")
+    if st.st_size > PROGRAM_SIZE_CAP:
+        return refuse(
+            "source-binding",
+            f"program file is {st.st_size} bytes, above the {PROGRAM_SIZE_CAP}-byte cap",
+        )
+    try:
+        program_bytes = program_path.read_bytes()
+    except MemoryError:
+        return refuse("source-binding", f"program file too large to read: {program_path}")
+    except OSError as e:
+        return refuse("source-binding", f"program file unreadable: {program_path} ({e.strerror or e})")
+    actual_program = hashlib.sha256(program_bytes).hexdigest()
+    if actual_program != src.get("program_sha256"):
+        return refuse(
+            "source-binding",
+            f"program sha256 mismatch (manifest {src.get('program_sha256')}, file {actual_program})",
+        )
 
     kernel_path = package / KERNEL_REL
     if not kernel_path.is_file():
@@ -625,17 +598,16 @@ def _check_binding(
             "source-binding",
             f"slice sha256 mismatch (manifest {src.get('slice_sha256')}, file {actual_slice})",
         )
-    if not external:
-        if actual_program == actual_slice:
-            return refuse(
-                "source-binding",
-                "program is byte-identical to the kernel slice; a package cannot be its own source program",
-            )
-        if program_path.resolve() == kernel_path.resolve():
-            return refuse(
-                "source-binding",
-                "program_path is the kernel file itself; a package cannot be its own source program",
-            )
+    if actual_program == actual_slice:
+        return refuse(
+            "source-binding",
+            "program is byte-identical to the kernel slice; a package cannot be its own source program",
+        )
+    if program_path.resolve() == kernel_path.resolve():
+        return refuse(
+            "source-binding",
+            "program_path is the kernel file itself; a package cannot be its own source program",
+        )
 
     # A source-extraction binding must name the program in the contract too;
     # a byte-identical copy of the kernel would otherwise pass the digest test.
@@ -664,8 +636,7 @@ def _check_binding(
     ranges = src.get("line_ranges")
     if not isinstance(ranges, list) or not ranges:
         return refuse("source-binding", "line_ranges must be a non-empty list")
-    lines = program_bytes.splitlines(keepends=True) if program_bytes is not None else None
-    n_lines = len(lines) if lines is not None else None
+    lines = program_bytes.splitlines(keepends=True)
     prev_b = 0
     clean = []
     for i, r in enumerate(ranges):
@@ -676,9 +647,11 @@ def _check_binding(
         ):
             return refuse("source-binding", f"line_ranges[{i}] is not an integer pair")
         a, b = r
-        if a < 1 or b < a or (n_lines is not None and b > n_lines):
-            bound = f"outside 1..{n_lines} or reversed" if n_lines is not None else "reversed"
-            return refuse("source-binding", f"line_ranges[{i}] = [{a}, {b}] is {bound}")
+        if a < 1 or b < a or b > len(lines):
+            return refuse(
+                "source-binding",
+                f"line_ranges[{i}] = [{a}, {b}] is outside 1..{len(lines)} or reversed",
+            )
         if a <= prev_b:
             return refuse(
                 "source-binding",
@@ -686,13 +659,12 @@ def _check_binding(
             )
         prev_b = b
         clean.append([a, b])
-    if lines is not None:
-        extracted = b"".join(line for a, b in clean for line in lines[a - 1 : b])
-        if extracted != kernel_bytes:
-            return refuse(
-                "source-binding",
-                f"extraction mismatch: {KERNEL_REL} is not the byte concatenation of {clean}",
-            )
+    extracted = b"".join(line for a, b in clean for line in lines[a - 1 : b])
+    if extracted != kernel_bytes:
+        return refuse(
+            "source-binding",
+            f"extraction mismatch: {KERNEL_REL} is not the byte concatenation of {clean}",
+        )
 
     proof_path = _package_rel(package, proof.get("path"))
     if proof_path is None:
@@ -760,7 +732,6 @@ def _check_binding(
 
     return {
         "outcome": "source-bound",
-        "external": external,
         "program_path": str(program_path),
         "program_sha256": actual_program,
         "line_ranges": clean,

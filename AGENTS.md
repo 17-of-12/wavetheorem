@@ -19,9 +19,9 @@ path, a hash, a line number or a command, check here first.
 
 | tree | path | what lives there |
 |---|---|---|
-| **WaveTheorem**, the outer repo | this repository (wherever it is cloned) | Lean proofs (`WaveTheorem/`), the CPU gate (`scripts/cpu-only-check.sh`), docs, the pinned verifier patch, the kernel packages |
+| **WaveTheorem**, the outer repo | `[project-home]` | Lean proofs (`WaveTheorem/`, `Lark/`), the CPU gate (`scripts/cpu-only-check.sh`), docs, the pinned verifier patch, the emulator bridge |
 | **Inkling**, the GPU program | `[project-home]/projects/inkling` | the model's Loom sources and programs, ablation tooling (`tools/c2/`), campaign evidence (`kernel-autotune/`) |
-| **verifier tree** | `third_party/lark` in this repository | **harsh-nod/lark** — an *independent implementation* of the LARK method, not the paper authors' code (`README.md:5-11`) — at base `0911ad6` plus **the pinned patch** (`third_party/lark-patch/`). Its own `lean-toolchain` (4.19). It ships 597 `Native*` + 14 `Ptx*` family developments that nobody here wrote: read `docs/37` before writing a new lemma |
+| **verifier tree** | `[project-home]/tmp/lark` | **harsh-nod/lark** — an *independent implementation* of the LARK method, not the paper authors' code (`README.md:5-11`) — at base `0911ad6` plus **our 45 commits**; its own `lean-toolchain` (4.19). It ships 597 `Native*` + 14 `Ptx*` family developments that nobody here wrote: read `docs/37` before writing a new lemma |
 
 **Rule: pass absolute paths to every tool.** The two project trees have similar-looking subtrees and the
 names `tools/c2`, `tmp/reproduce`, `docs/` exist in different repos; a bare relative path gets resolved
@@ -31,19 +31,33 @@ widening the search — and never `find /` or a `find` across `[project-home]/pr
 ## 1. [gpu-host]: the one card we test on, and how to reach it
 
 ```bash
-ssh -o BatchMode=yes [user]@[gpu-host]      # key auth, verified; passwordless sudo available
+ssh -o BatchMode=yes [user]@[ip]      # key auth, verified; passwordless sudo available
 ```
 
 [gpu-host] has **three** GPUs. Only one of them is ours; the rest of the host is read-only.
 
 | GPU | BDF | serial | what | ours? |
 |---|---|---|---|---|
-| 0 | `[bdf]` | `[serial]` | R9700 32 GB, runs **loom-serve-qwen35** (`:8081`) | **no** — someone else's workload, leave it alone |
-| 1 | `[bdf]` | `[serial]` | R9700 32 GB, runs **Inkling** | **yes — this is the test card** |
-| 2 | `[bdf]` | `[serial]…` | Strix Halo iGPU (gfx1151, Radeon 8050S/8060S) | no — not an R9700, never a test target |
+| 0 | `[bdf]` | `0x[serial]` | R9700 32 GB, runs **loom-serve-qwen35** (`:8081`) | **no** — someone else's workload, leave it alone |
+| 1 | `[bdf]` | `0xDF296AE94FA9916A` | R9700 32 GB, runs **Inkling** | **yes — this is the test card** |
+| 2 | `[bdf]` | `0x[serial]…` | Strix Halo iGPU (gfx1151, Radeon 8050S/8060S) | no — not an R9700, never a test target |
 
 Our card, verified 2026-11-25: R9700, `gfx1201`, 64 CUs, 32,624 MB VRAM with 24,627 MB resident and ~8 GB free
 at idle-ish load. It runs the Inkling model and is the only GPU on which any measurement may be taken.
+
+| what | value |
+|---|---|
+| systemd unit | `loom-serve-gfx12` (active, `User=[user]`, `ExecMainPID` stable) |
+| binary | `/opt/loom/venv03/bin/loom-serve` — **SDK `hrx_loom 0.3.0`**, not 0.2.0 |
+| device | `--device=amdgpu://GPU-[serial]` |
+| model | `--model=/opt/loom/deploy-fp8-4x192k-big.json` → `/opt/loom/Inkling-2-Mini-fp8kv/model.json` |
+| program | `/opt/loom/Inkling-2-Mini-fp8kv/program/llm.loom`, sha256 `113c95b7adade76d30b68366caa995cc6cb3f1c80c0caeb0553ffc9cc4238224`, 5,849,037 B, 83,582 lines; verified from the card 2026-11-28 15:00 UTC. The ledger (`docs/34`) remains the only write-down — if this row disagrees with the card, this row is wrong |
+| listen | `0.0.0.0:8402` |
+| pool | `--pool_backing=elastic --memory_bytes=28gib` |
+
+Also on the host, and equally not ours: `loom-serve-qwen35` (`:8081`, GPU 0) and `[gpu-host]-gpu-api` (`:5000`,
+monitoring). `/opt/loom/venv` (SDK 0.2.0) is a **stale second venv**; nothing we do may use it as evidence of what
+production runs.
 
 **[gpu-host] has two R9700s. Exactly one is ours — the Inkling card. Nothing else on that host is touched.**
 
@@ -61,28 +75,30 @@ Allowed: read-only inspection anywhere on the host. Acting on the Inkling card o
 `sudo -n` works for both.
 
 Not allowed, at all: builds, compilers, containers, benchmarks or config changes on the host; anything involving
-GPU 0 (`loom-serve-qwen35`); writing into `/opt/loom`; leaving the service on anything but the program it was
-verified against, or leaving it stopped. A measurement that does not restore the service is an outage, and an
+GPU 0 (`loom-serve-qwen35`) or `[gpu-host]-gpu-api`; writing into `/opt/loom`; leaving the service on anything but the
+program named in `docs/34-DEPLOYMENT-LEDGER.md` (verify with the command in §2), or leaving it stopped. A measurement that does not restore the service is an outage, and an
 outage on someone else's production host is not a trade you get to make.
 
-**Compile fidelity**: production compiles with SDK **0.3.0**. [emulator-host] carries 0.2.0 — install 0.3.0
+**Compile fidelity**: production compiles with SDK **0.3.0**. Venus carries 0.2.0 — install 0.3.0
 (`install_loom.sh ~/loom-0.3.0 0.3.0`) before claiming an emulator count describes the shipped code object.
 
-## 2. Pinned artefacts (release scope)
-
-The live deployment state (the deployment ledger, deployed program/prepare hashes,
-rollback files) is **not distributed in this release tree** — it is live state of a
-separate model project. What is pinned here, and what the release actually uses:
+## 2. Pinned artifacts
 
 | artifact | identity | where |
 |---|---|---|
-| **verifier patch base** | `0911ad6ec09aea6bc9dd37ae4526165a531e62c1` | `third_party/lark-patch/BASE_COMMIT`; the patch in `third_party/lark-patch/` is applied to a pristine checkout at that commit (`make deps`) |
-| **outer toolchain** | `leanprover/lean4:v4.36.0` | `lean-toolchain` (this tree) |
-| **verifier toolchain** | `leanprover/lean4:v4.19.0` | `third_party/lark/lean-toolchain` (pinned checkout; 4.36.0 cannot build it) |
-| **toolchain identity pin** | ref → commit + binary hashes | `third_party/lean-toolchain-pin.json` + `scripts/toolchain-pin-check.sh` |
-| Loom SDK — **compile fidelity** | `hrx_loom 0.3.0` | 0.3.0 compiles the same kernels to byte-identical HSACOs as 0.2.0 — verified; see `docs/07` |
-| Loom SDK — older | `hrx_loom 0.2.0` | fine for exploration, **not** evidence about the shipped code object |
-| emulator build | commit `021b351de612ab7c0c5c05f9f417306a04d39128` | `[user-home]/rocjitsu-[emulator-host]/build/tools/rocjitsu/rocjitsu` (the emulator host; offline) |
+| **deployed program (since 2026-11-28 12:47 UTC)** | `113c95b7adade76d30b68366caa995cc6cb3f1c80c0caeb0553ffc9cc4238224`, 5,849,037 B — bundle + moe_pad + conv fusions + T1 combine + 4-bit head + SWA s32 + normquant | `/opt/loom/Inkling-2-Mini-fp8kv/program/llm.loom` on [gpu-host] |
+| **deployed prepare (since 2026-11-27 20:28 UTC)** | `3a111c8a5efd8251e3546dd8dddf53d927873cef95058952f89bd7c6502e4d54`, 16,165 B — root `@policy` retargeted to `head_weights.loom` | `/opt/loom/Inkling-2-Mini-fp8kv/program/prepare.loom` |
+| **deployment history — the only place a deployment hash is written down** | `docs/34-DEPLOYMENT-LEDGER.md` — every deployment since the bundle, newest first, with evidence + rollback file | the two rows above are a convenience pin and go stale; the ledger is updated at deploy time |
+| superseded programs | `648c2f3c…` (4-bit head), `13762314…` (T1 combine), `9bcdfe18…` (conv fusions), `472c4e01…` (moe_pad), `8d6a44e7…` (bundle), `3037bff8…` (guarded U4) — full table in `docs/34` | rollback files under `[user-home]/deploy/` on [gpu-host] |
+| **verify with this command, do not trust the rows above** | `ssh -o BatchMode=yes [user]@[ip] 'sha256sum /opt/loom/Inkling-2-Mini-fp8kv/program/llm.loom /opt/loom/Inkling-2-Mini-fp8kv/program/prepare.loom'` | a stale pin has cost agents detours; automation: `scripts/deploy-ledger-check.sh` (runs in `scripts/cpu-only-check.sh`; fails loudly on mismatch, skips loudly if [gpu-host] is unreachable) |
+| rollback #1 | `8d6a44e77e1c1f16fb4aebf8e1d78e9eec2a9aa2d1bce39fc3a0a0b6ff6b5478`, 5,812,011 B — the SHIP bundle (`docs/15`) | `[user-home]/deploy/llm.loom.pre-moepad.20261126T114817Z` on [gpu-host] (sha256 sidecar alongside); local copy `[project-home]/projects/inkling/tmp/reproduce/bundle/llm.bundle.loom` |
+| rollback #2 | `3037bff8d13c88a22bb882b91592175bb2f7818f0b3ed5f2efdeb0ff38cf66d2`, 6,054,850 B — guarded U4 | `[user-home]/deploy/llm.loom.pre-soak.20261126T090425Z` on [gpu-host]; `[project-home]/projects/inkling/tmp/reproduce/guarded.loom` here |
+| C=256 base build (`s256`) | `cc5fabc1…` — the base most counter records were taken from; its HSACOs for both SWA kernels are **bit-identical** to `guarded.loom`'s (verified under 0.3.0), so counts transfer | `[project-home]/projects/inkling/tmp/reproduce/s256/llm.s256.loom` |
+| SWA span variant (z 256→128) | `55269bd2917953341cd58358a379e15cb484337bd546de991ee08ddc5a0c2f22` | regenerate, do not store |
+| SWA both-kernel variant (span + t==1) | `d837b610a044bde5552ac7a6f4a221dcfdf0128c897c73cba839f6b2db6a1d73` | regenerate |
+| Loom SDK — **production** | `hrx_loom 0.3.0` (what `/opt/loom/venv03` runs) | `[user-home]/loom-0.3.0/.venv/bin` (`loom-compile`, `loom-copy-ticks`…); 0.3.0 compiles the same kernels to byte-identical HSACOs as 0.2.0 — verified |
+| Loom SDK — older | `hrx_loom 0.2.0` | `[user-home]/loom/.venv/bin`; fine for exploration, **not** evidence about the shipped code object |
+| emulator build | commit `021b351de612ab7c0c5c05f9f417306a04d39128` | `[user-home]/rocjitsu-[emulator-host]/build/tools/rocjitsu/rocjitsu` |
 | emulator plugin config | preset `gfx1201_r9700` | `[user-home]/rocjitsu-[emulator-host]/guest/config-gfx1201_r9700-plugins.json` |
 | ROCm user-space (guest) | `rocm/dev-ubuntu-24.04:7.2.3`, `sha256:8ab378c7…`, extracted, not installed | `[user-home]/rocjitsu-[emulator-host]/rocm-prefix` |
 
@@ -100,15 +116,15 @@ cd [project-home]/projects/inkling && ./tools/c2/reproduce_program.sh <outdir>  
   --compile-report-output=out.report.json
 
 # c) run it under the emulator and read the counters
-QUAL=[user-home]/rocjitsu-[emulator-host] bash [project-home]/projects/lean-kernel/scripts/rocjitsu-qual/loom-bridge/run_bridge.sh <absolute-spec.json>
+QUAL=[user-home]/rocjitsu-[emulator-host] bash [project-home]/scripts/rocjitsu-qual/loom-bridge/run_bridge.sh <absolute-spec.json>
 #    bridge self-test: python3 scripts/rocjitsu-qual/loom-bridge/test_loom_bridge.py
 #    paired A/B:      bash scripts/rocjitsu-qual/loom-bridge/run_swa_pair.sh {span|t1} BASE.loom VARIANT.loom
 
 # d) CPU gate (proofs, axioms, fixtures, patch completeness)
-cd <this repository> && ./scripts/cpu-only-check.sh
+cd [project-home] && ./scripts/cpu-only-check.sh
 
-# e) one Lean module, with its axiom footprint (verifier tree, 4.19)
-cd [project-home]/projects/wavetheorem/third_party/lark/lean && lake build Lark.<Module>
+# e) one Lean module, with its axiom footprint
+cd [project-home]/tmp/lark/lean && lake build Lark.<Module>
 ```
 
 ## 4. Facts you would otherwise spend turns grepping for
@@ -134,10 +150,8 @@ cd [project-home]/projects/wavetheorem/third_party/lark/lean && lake build Lark.
 - MoE `gu`/`dn` grid is over live `(token, slot)` pairs, not over experts: there are **no dead slots** to mask
   (the "120 dead slots" line is a plan note, not a measurement). The real waste is expert duplication, already
   bounded for t ≥ 64 by bucketing.
-- **Kernel line numbers: not distributed in this release.** The deployed-kernel
-  index (`docs/20`) and the kernel-queue state that depended on it are live
-  deployment state of the separate model project. Never reconstruct a kernel's
-  extent with `awk` over line ranges of a program you do not pin.
+- **Kernel line numbers: use `docs/20-DEPLOYED-KERNEL-INDEX.md`** (generated by `scripts/kernel-index.sh`).
+  Never reconstruct a kernel's extent with `awk` over line ranges.
 - Deadline facts for the emulator: it gives per-dispatch `wgs`, waves/workgroup, `wave_instructions` and an
   instruction mix; it does **not** give cycles. `wall_seconds` is host simulation time. Any speedup claim
   still needs a real card.
@@ -431,6 +445,6 @@ already filed a project finding in the tracker, move it here and say so in the r
 43. **`rocm-smi`'s KFD process table numbering is not the device index.** A quick read of
     `rocm-smi --showpids` showed two `loom-serve` processes both under "GPU(s) 1", which reads as a co-tenant on our
     card; `--showuniqueid --showmeminfo vram` said otherwise — `loom-serve-qwen35` is on GPU 0
-    (`[serial]`, 31.94 GB of its own 34.21 GB) and our production is alone on GPU 1
-    (`[serial]`, 20.82 GB used). The ledger had it right; the process table misled. Identify a device by its
+    (`0x[serial]`, 31.94 GB of its own 34.21 GB) and our production is alone on GPU 1
+    (`0x[serial]`, 20.82 GB used). The ledger had it right; the process table misled. Identify a device by its
     **unique id / PCI BDF**, never by the index two different tools happen to print.

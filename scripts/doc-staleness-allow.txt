@@ -1,10 +1,48 @@
-# doc-staleness-allow.txt — narrow path exemptions for the release tree.
+# doc-staleness-allow.txt — narrow per-path exemptions for scripts/doc-staleness-check.sh
 #
-# One line per path: `path # reason`. A single path, never a glob or a
-# directory. Every entry here is a doc citation of an artefact that is
-# deliberately not distributed in this release tree; the exemption is the
-# record of that decision.
+# One entry per line:  <path>  #  <reason>
+# The path is matched exactly as written in the docs (backtick token, line-number and
+# ::symbol suffixes stripped). Globs and directory prefixes are rejected by the gate
+# (parse error, exit 2). Exemptions must be narrow: one path, with a reason.
 
-# pi agent config files of the parent project (docs/21); not distributed here
-deepseek-investigator.md # pi agent config file (parent project); not distributed in this release
-deepseek-implement.md # pi agent config file (parent project); not distributed in this release
+# --- Loom IR roots and regenerable variants (not standalone files) ---
+head_weights.loom # Loom IR root referenced by prepare.loom's @policy; not a standalone file (AGENTS.md section 2, docs/34)
+llm.swaz128.loom # regenerable SWA span variant: tools/c2/reproduce_program.sh swa-z128; not stored by design (AGENTS.md section 2)
+
+# --- planned modules, not yet written (docs/03 WP-040, status NEXT) ---
+WaveTheorem/AMD/Capability.lean # planned module, status NEXT (docs/03 WP-040, docs/13)
+WaveTheorem/AMD/Gfx1151.lean # planned module, status NEXT (docs/03 WP-040, docs/13)
+Gfx1151.lean # planned module, status NEXT (docs/03 WP-040)
+
+# --- scratch / archived artefacts ---
+V1.lean # scratch variant of a generated certificate, not stored by design (docs/11)
+tools/loom_structural_prototype.py # archived inside third_party/lark-patch/lark-loom-v0.patch, not a loose file (docs/11)
+engine-probes/probe1-run1.json # [emulator-host] probe artifact, cleaned up after the run (docs/24)
+
+# --- files on the [gpu-host] host, absent from every local tree ---
+lvp_icd.json # Mesa lavapipe ICD file on the R9700 host (docs/06)
+deploy-gfx12.json # [gpu-host] /opt/loom deploy config, referenced by name only (docs/21)
+deploy-fp8-4x192k-big.json # [gpu-host] /opt/loom deploy config, referenced by name only (docs/21)
+
+# --- Lean toolchain sources (installed by elan, not project files) ---
+Init/Data/Nat/Lemmas.lean # Lean 4.36 toolchain source (~/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/Init/Data/Nat/Lemmas.lean:947, Nat.div_le_div_right); verified on this host 2026-11-28 (docs/37 toolchain-split section)
+
+# --- external repos: studied, not vendored (ideas only, no code copied) ---
+cache/quant.py # ExLlamaV3 source (docs/27)
+generator/pagetable.py # ExLlamaV3 source (docs/27)
+quant.py # ExLlamaV3 source (docs/27)
+kernels/ie_kernels.c # hanw/amd.c source, no licence, ideas only (docs/27)
+kernels/ie_mk.c # hanw/amd.c source, no licence, ideas only (docs/27)
+hanw/amd.c # external repo, no licence, ideas only (docs/26)
+flash_attn_func.py # aiter repo source (docs/25)
+flash_attn_func_fp8.py # aiter repo source (docs/25)
+hipBLASLt/tensilelite/Tensile/KernelWriter.py # external ROCm source (docs/25)
+hopper/flash_fwd_combine_kernel.h # external flash-attention source (docs/25)
+amd.c/kernels/ie_kernels.c # hanw/amd.c source, no licence, ideas only (docs/25)
+triton/third_party/amd/backend/compiler.py # external triton repo source (docs/25)
+vllm/v1/core/kv_cache_manager.py # external vllm clone (docs/26)
+python/mlc_llm/compiler_pass/low_batch_specialization.py # external mlc-llm repo source (docs/24)
+docs/OPS.md # external Radiance repo doc ([gpu-host] ~/radiance-src, PR 586) (docs/27)
+docs/02-kernel-implications.md # external engine-repo doc (rdna4-amd-infer survey) (docs/31)
+
+reference/inkling-package/storage.loom # historical quote in a 2026-11-29 friction entry: the file does not exist (the directory holds control.loom and prepare.loom only); the entry records that, the gate caught its own author (docs/21-AGENT-FEEDBACK.md:12)

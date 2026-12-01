@@ -2646,7 +2646,7 @@ index 0000000..bef8734
 +      1e6 heartbeats (the debt the wiring task removes by citing the
 +      structural lemmas instead)
 +
-+Gate: [project-home]/projects/lean-kernel/scripts/check-proof-cost.sh
++Gate: [project-home]/scripts/check-proof-cost.sh
 +       tmp/out_rfl/Main.lean -> exit 0.
 +
 +Deterministic: same fixture and library sources give byte-identical output.

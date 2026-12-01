@@ -7,42 +7,24 @@
 #
 #   scripts/verify-patch.sh            # verify, then delete the throwaway clone
 #   scripts/verify-patch.sh --keep     # leave it at tmp/.verify-patch for digging
-#
-# The pristine base comes from the pinned local checkout when one exists
-# (third_party/lark, what `make deps` produces; tmp/lark kept as the parent
-# project's fallback); otherwise the base is cloned from upstream and the
-# pinned commit fetched. Either way the base reset is to BASE_COMMIT, so the
-# verification never depends on where the checkout was made.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 PATCH=third_party/lark-patch/lark-loom-v0.patch
 BASE=$(cat third_party/lark-patch/BASE_COMMIT)
-LARK_URL=https://github.com/harsh-nod/lark.git
 WORK=tmp/.verify-patch
 KEEP=0
 [ "${1:-}" = "--keep" ] && KEEP=1
 
-LOCAL=
-for c in third_party/lark tmp/lark; do
-  if [ -d "$c/.git" ]; then LOCAL="$c"; break; fi
-done
+[ -d tmp/lark/.git ] || { echo "missing tmp/lark (the pinned checkout); see docs/07"; exit 1; }
 
 cleanup() { [ $KEEP -eq 1 ] || rm -rf "$WORK"; }
 trap cleanup EXIT
 
 rm -rf "$WORK"
-if [ -n "$LOCAL" ]; then
-  echo "== cloning pristine base $BASE from local checkout $LOCAL =="
-  git clone -q --no-hardlinks "$LOCAL" "$WORK"
-else
-  echo "== cloning pristine base $BASE from upstream ($LARK_URL) =="
-  timeout 1800 git clone -q "$LARK_URL" "$WORK"
-  if ! git -C "$WORK" cat-file -e "$BASE^{commit}" 2>/dev/null; then
-    timeout 1800 git -C "$WORK" fetch -q --depth 1 origin "$BASE"
-  fi
-fi
+echo "== cloning base $BASE =="
+git clone -q --no-hardlinks tmp/lark "$WORK"
 ( cd "$WORK" && git reset --hard -q "$BASE" && git clean -qfd )
 
 echo "== applying $PATCH =="
