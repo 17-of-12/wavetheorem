@@ -1,165 +1,103 @@
 # WaveTheorem
 
-**Proof-guided GPU kernel engineering.** Lean 4 proofs of AMD RDNA kernel properties over Loom IR, a
-pinned and recheckable verifier patch, and a CPU-only gate — every claim labelled, every number reproducible
-from this tree.
+**Proof-guided GPU kernel engineering.** Lean 4 proofs about what an AMD kernel is allowed to do, checked by a CPU-only gate you can run yourself.
+
+[![Code license: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
+[![Prose license: CC BY 4.0](https://img.shields.io/badge/prose-CC%20BY%204.0-lightgrey.svg)](NOTICE)
+[![Proofs: Lean 4](https://img.shields.io/badge/proofs-Lean%204-orange.svg)](WaveTheorem/)
+[![Gate: CPU only](https://img.shields.io/badge/gate-CPU%20only-brightgreen.svg)](Makefile)
+
+> **The kernel either reads inside its buffer or it does not. Here is the proof, and here is the command that checks it.**
 
 A research project by **[17 of 12](https://github.com/17-of-12)**.
 
-![Status](https://img.shields.io/badge/status-research%20release-blue)
-![Architecture](https://img.shields.io/badge/architecture-RDNA4%20%7C%20gfx1201-ED1C24)
-![Toolchain](https://img.shields.io/badge/lean-4.36.0%20outer%20%7C%204.19.0%20verifier-555)
-![Code license](https://img.shields.io/badge/code-MIT-green)
-![Prose license](https://img.shields.io/badge/prose-CC%20BY%204.0-green)
+---
 
-## What this is
+GPU kernels get fast by being rewritten — retiled, unrolled, fused, re-addressed. Every one of those rewrites moves indices around, and an index that steps outside its buffer rarely announces itself. It produces a plausible number, or a hang, or a fault nobody can reproduce. Testing finds some of it. Tests do not go looking for the address arithmetic a compiler will actually emit.
 
-The Lean/verification half of the wavetheorem kernel programme, as a
-self-contained release:
+WaveTheorem proves the arithmetic. For a set of real RDNA kernels written in Loom IR, it states what each one is allowed to read and write — an index stays inside its buffer, a page offset is unique, a zero state stays zero — and machine-checks that statement against the kernel's own instructions.
 
-- **The library.** `WaveTheorem/` plus `WaveTheorem.lean` (27 files, 256
-  theorems) — core-only Lean 4: pure 64-bit address/layout arithmetic for
-  RDNA4 (`gfx1201`) GPU kernels written in Loom IR. Paged KV offset models
-  (f16, int8, fp8), indirect (page-table) addressing with unique-writer
-  proofs, the split/combine decode family, zero-state preservation, slot
-  copy. No mathlib. `sorry` fails the build; a theorem that reaches
-  `native_decide` is rejected by the audit (it would move trust into the
-  compiler/runtime).
-- **The kernel packages.** `kernels/` — one directory per kernel: the
-  `.loom` source (extracted from a program of a separate model project),
-  the `contract.json` launch ABI being modelled, fixtures, and
-  `certificates/` — the certificate record, and where present a Lark
-  verifier report that rechecks offline with `make verify`.
-- **The pinned verifier patch.** `third_party/lark-patch/` — a *patch, not
-  a fork*, against `harsh-nod/lark` (MIT) pinned at
-  `0911ad6ec09aea6bc9dd37ae4526165a531e62c1` (`BASE_COMMIT`). It gives that
-  verifier a Loom IR front end and adds thirteen Lean modules. `make deps`
-  clones the pristine base and applies the patch; the patched checkout is
-  not distributed with this tree.
-- **The gates.** `scripts/cpu-only-check.sh` (the CPU-only gate) and the
-  generated `THEOREMS.md` index, wired so a stale index fails the gate
-  (regenerate-and-cmp, the same trick as `kernel-index.sh` in the Loom
-  repo).
+The proofs are small, boring and specific on purpose. That is what makes them worth having: a narrow claim you can check beats a broad claim you must believe.
 
-## Proved, modelled, out of scope
+## Why this exists
 
-- **Proved (PROVED_KERNEL).** 256 theorems, each with its transitive axiom
-  footprint listed in `THEOREMS.md`. The audited axiom set is
-  `{propext, Classical.choice, Quot.sound}`: a build-time audit
-  (`WaveTheorem/Checks/AxiomAudit.lean`, run as a `lakefile.toml`
-  `run_cmd`) fails the build on any new axiom, on `sorry`, and on
-  `native_decide` theorems. The same surface is rechecked by an
-  **independent kernel**: the gate exports the audited declarations and
-  their transitive closure with `leanexport` and checks them with `nanoda`
-  (bundled in the pinned toolchain; a different trust root from Lean's own
-  kernel), with a sabotage control (a substituted proof term) that must be
-  refused.
-- **Modelled.** The Expr model has no memory, flags, EXEC mask, floating
-  point, or concurrency (`docs/02-TRUST.md` §3). The certificate
-  directories under `kernels/*/certificates/` are **derived
-  representations** of bounded instances of the extracted kernels (reduced
-  geometries where the package states so), produced by the pinned verifier
-  patch. Nothing here is a claim about a compiled binary while the Loom IR
-  importer is deterministic only at source level.
-- **Out of scope.** The fail-closed list (`docs/02-TRUST.md` §4): wave size
-  and the EXEC mask, SGPR/VGPR uniformity, LDS banks and conflicts, atomics
-  and cross-workgroup synchronisation, WMMA/matrix-instruction layouts, and
-  all floating-point semantics. A statement that needs any of these is
-  `unsupported`, not `proved`.
+An optimized kernel and a correct kernel are usually the same file, separated by a commit. The published performance work on this hardware moved split counts, tile shapes and KV layouts dozens of times; each move re-derived an address formula, and the failures were not always loud. One shipped bound was wrong and the proof checker was what found it, not the test suite.
 
-## First five minutes
+So the rule here is: a kernel we claim to know something about has a statement, that statement has a proof, and the proof has an axiom footprint you can read. Nothing in this repository is asserted on the strength of a benchmark.
+
+## What is in the box
+
+| Piece | What it is |
+| --- | --- |
+| **The proofs** | 256 theorems in 27 Lean 4 files, core Lean only — no mathlib, no dependencies. Address and layout arithmetic for paged KV caches (f16, int8, fp8), page-table addressing with unique-writer properties, split/combine decode, zero-state preservation, slot copy. |
+| **The kernel packages** | One directory per kernel: the Loom `.loom` source, the `contract.json` launch ABI being modelled, fixtures, and a certificate where the property was checked against the verifier rather than only stated. |
+| **The verifier patch** | A **patch, not a fork**, against [LARK](https://github.com/harsh-nod/lark) (MIT) pinned at `0911ad6e`. It gives that verifier a Loom IR front end and adds the modules these proofs need. `make deps` clones the pristine base and applies it; we do not redistribute their tree. |
+| **The gate** | `make gate` — one command, no GPU, no network, no model weights. Builds the proofs, audits their axioms, rechecks the certificates, and fails on anything stale. |
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    K[Loom kernel source] --> I[Loom IR front end<br/>in the verifier patch]
+    I --> S[Statement<br/>bounds, offsets, uniqueness]
+    S --> P[Lean 4 proof]
+    P --> A[Axiom audit<br/>and independent kernel]
+    S --> C[Certificate<br/>bounded instance, rechecked]
+    A --> G{Gate}
+    C --> G
+    G -->|green| R[Claim you may quote]
+    G -->|anything else| X[unsupported / refuted]
+```
+
+Every arrow is a step someone can rerun. Nothing in the right-hand column is produced by a benchmark, and no claim leaves the gate unqualified.
+
+## Try it
+
+Four commands, on any CPU-only Linux box:
 
 ```bash
-git clone <this repo> && cd wavetheorem
-make deps     # elan (if missing) + BOTH Lean toolchains + pinned LARK
-              # clone at BASE_COMMIT + patch applied + lark-CLI venv
-make          # = make build + make gate
-make verify   # pinned patch from a pristine base + 3 certificate rechecks
+make deps     # elan + the two pinned Lean toolchains + the LARK base at its pin, patched
+make build    # build the proofs
+make gate     # the whole gate: proofs, axioms, certificates, fixtures, staleness, redaction
+make verify   # recheck the certificates through the verifier
 ```
 
-That is the whole entry point: four commands, then everything in
-"What you can verify offline" is reproducible on a machine with no ROCm
-device and no further network.
+The first run downloads two Lean toolchains (this tree pins Lean 4.36.0; the verifier pins 4.19.0). That is the only setup surprise, and `make deps` handles it — you do not need Lean installed beforehand.
 
-### The two-toolchain trap
+When it is green, the last line says so, and `THEOREMS.md` lists every theorem with the axioms it depends on. If a proof were to acquire a new axiom, or use `sorry`, or smuggle in `native_decide`, the build would stop instead.
 
-Two toolchains are involved, and `lean-toolchain` cannot express both:
+## What a proof here does and does not mean
 
-| tree | pins | why |
-|---|---|---|
-| this tree (library + kernel specs) | `leanprover/lean4:v4.36.0` (`lean-toolchain`) | the library builds and the axiom audit runs under 4.36.0 |
-| `third_party/lark` (pinned verifier) | `leanprover/lean4:v4.19.0` (its own `lean-toolchain`) | the verifier tree does not build under 4.36.0 |
+These are the three words the project uses, and they are not interchangeable.
 
-So `make deps` installs elan (if missing) and **both** toolchains up front;
-every recipe that touches either tree puts `$HOME/.elan/bin` first on
-`PATH`, and `lake` then selects the right toolchain per tree from the local
-`lean-toolchain` file. `make verify` additionally exports `LARK_LEAN` (the
-4.19 `lean` binary) for the certificate rechecks, exactly the way
-`scripts/verify-patch.sh` already does. A single-toolchain setup will fail
-`make verify` with a 4.19-vs-4.36 elaboration error — that is the trap
-firing, not a bug.
+**Proved.** The statement holds for the kernel as modelled, with an axiom footprint you can inspect. The audited set is `{propext, Classical.choice, Quot.sound}`. The build fails on any wider axiom, on `sorry`, and on `native_decide` (which would move trust into the compiler). The same declarations are exported and rechecked by an independent kernel — `nanoda`, a different trust root — with a sabotage control that must be refused.
 
-## What you can verify offline
+**Modelled.** The model is the kernel's address and layout arithmetic, not silicon. It has no memory, no flags, no EXEC mask, no floating point and no concurrency. The certificate records under `kernels/*/certificates/` are derived representations of bounded instances, produced by the pinned verifier — not statements about a compiled binary.
 
-| command | what it proves |
-|---|---|
-| `make build` | the library elaborates under 4.36.0; the axiom audit ran as part of the build (fails on a new axiom, `sorry`, or a `native_decide` theorem); the two exes build |
-| `make gate` | the CPU-only gate, in order: toolchain hash pin; clean build (audit included); campaign KV port on 4.19 (SKIP in this tree — the port lives in the parent project); the selftests; the challenge comparator (a weakened statement is a named `TYPE_MISMATCH`, not a pass); fixture schema validity; the pytest suite; the doc-staleness gate (self-test first, then the docs — backticked paths must exist, deployed-program hashes must be in the ledger when one ships, "not installed" claims re-verified, pin claims checked); the `THEOREMS.md` regenerate-and-cmp check; the zero-residual redaction gate; the independent-kernel (`nanoda`) recheck with sabotage control; the Loom reader tests + slot-copy certificate recheck (when `make deps` produced the checkout/venv); the patch-completeness check (the pinned checkout is pristine at `BASE_COMMIT` + exactly this patch, and every Lean module it changed vs base is inside the patch); Q1 split-mutation confinement (synthetic selftest when the source model tree is absent) |
-| `make verify` | the pinned patch applied to a **pristine** base passes its loom tests, the upstream suite, and builds the Lean modules it adds; then a content-addressed recheck of the three Lark certificate reports (`slot-copy-reduced`, `kvstore-paged-indirect`, `g_dsp_zero_state`) under 4.19 |
+**Out of scope.** Wave size and the EXEC mask, SGPR/VGPR uniformity, LDS banks and conflicts, atomics and cross-workgroup synchronisation, matrix-instruction layouts, and every question about floating-point results. A claim that needs any of those is `unsupported`, not proved. The fail-closed list is in [`docs/02-TRUST.md`](docs/02-TRUST.md).
 
-No network after `make deps` (elan, toolchains, the pinned LARK clone, the
-lark-CLI venv). No ROCm device anywhere.
+If you are looking for "this GPU kernel is correct", that is a larger claim than anything here, and this repository does not make it.
 
-## Layout
+## Where the depth lives
 
-```
-WaveTheorem/            the trusted library (27 files, 256 theorems)
-WaveTheorem.lean        root import
-kernels/<name>/         one directory per kernel: .loom source, contract.json,
-                        fixtures, README.md, provenance.json, certificates/
-kernels/_template/      the package template
-fixtures/               shared fixtures
-schemas/                JSON schemas for contracts and certificates
-python/wavetheorem/     the CLI: rules, challenge comparator, intake, selftest
-tests/                  pytest suite (incl. the challenge comparator's
-                        sabotage test)
-rules/                  the purity rule registry (rules --check enforces it)
-scripts/                the gates (cpu-only-check.sh, theorem-index.sh,
-                        check-redacted.sh, verify-patch.sh, cert-check.sh, ...)
-third_party/lark-patch/ the pinned verifier patch + BASE_COMMIT + APPLY.md
-third_party/lark/       the pinned checkout (gitignored; `make deps`)
-docs/                   proof / trust / backlog / decision docs
-THEOREMS.md             generated theorem + certificate index (make gate)
-Makefile                deps / build / gate / verify
-```
+The README is the door; the reasoning is in `docs/`.
 
-## The docs
+| If you want to know | Read |
+| --- | --- |
+| what is trustworthy and what is modelled | [`docs/02-TRUST.md`](docs/02-TRUST.md) |
+| how a kernel gets admitted to this repository | [`docs/14-KERNEL-INTAKE.md`](docs/14-KERNEL-INTAKE.md) |
+| how proofs are written here, and what it costs | [`docs/18-PROOF-WORKFLOW.md`](docs/18-PROOF-WORKFLOW.md) |
+| what a change must not alter, and how that is measured | [`docs/23-EQUIVALENCE-METRICS.md`](docs/23-EQUIVALENCE-METRICS.md) |
+| what the verifier patch changes, and why | [`docs/07-LARK-PORT-MEMO.md`](docs/07-LARK-PORT-MEMO.md) |
+| what previous agents found confusing | [`docs/21-AGENT-FEEDBACK.md`](docs/21-AGENT-FEEDBACK.md) |
+| what is next, and what was decided | [`docs/03-BACKLOG.md`](docs/03-BACKLOG.md), [`docs/04-DECISIONS.md`](docs/04-DECISIONS.md) |
 
-| want | read |
-|---|---|
-| the trust model: what is proved, what is modelled, what is out of scope | `docs/02-TRUST.md` |
-| the proof workflow | `docs/18-PROOF-WORKFLOW.md` |
-| the challenge files and the comparator | `docs/32-CHALLENGE-FILES.md` |
-| the verifier patch: what it is, how it is applied, its hazards | `docs/07-LARK-PORT-MEMO.md`, `third_party/lark-patch/APPLY.md` |
-| the Loom reader specification | `docs/09-LOOM-READER-SPEC.md` |
-| why a decision was made | `docs/04-DECISIONS.md` |
-| what previous agents found confusing | `docs/21-AGENT-FEEDBACK.md` |
-| the per-theorem inventory (file, line, axiom footprint) | `THEOREMS.md` |
-| the agent floor (hard rules, traps) | `AGENTS.md` |
+## Ground rules
 
-## Claim vocabulary
+Every claim carries a scope and an artifact hash, and the vocabulary is fixed: `proved_symbolic`, `proved_concrete`, `tested`, `refuted`, `unsupported`, `timeout`, `not_attempted`. An unqualified "verified" appears nowhere in this repository, this README included.
 
-`proved_symbolic` / `proved_concrete` / `tested` / `refuted` /
-`unsupported` / `timeout` / `not_attempted` — always with scope and
-artifact hash. Never an unqualified "verified" (this README included).
+The tree is published with hosts, serials and deployment paths removed — the technical content and the traps are kept, the infrastructure identity is not. `scripts/check-redacted.sh` runs inside the gate, so a reintroduced identifier fails the build rather than reaching anyone.
 
-## Provenance and redaction
+## Licence
 
-This tree is a redacted copy of a larger internal project: machine
-hostnames, private IPs, GPU PCI serials and BDFs, absolute home paths and
-agent-config paths are bracketed placeholders, and
-`scripts/check-redacted.sh` fails the gate if any original form is
-reintroduced. No model weights are distributed here; the `.loom` kernel
-sources are extracted kernel sources of a separate model project. The
-license split (MIT code / CC BY 4.0 prose), the third-party verifier
-notice, and what the certificates are and are not: `NOTICE`.
+Code is MIT. Prose and figures are CC BY 4.0. The verifier patch is distributed under the terms of the MIT-licensed project it patches; see [`NOTICE`](NOTICE) for the exact statement, including what is derived and what is not distributed.
