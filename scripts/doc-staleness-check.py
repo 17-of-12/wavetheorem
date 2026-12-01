@@ -100,7 +100,12 @@ PATH_TAIL = re.compile(
     r"^(?P<p>(?:[A-Za-z0-9._~-]+/)*[A-Za-z0-9._-]+\." + EXTS + r")"
     r"(?::(?P<lines>\d+(?:[–-]\d+)?))?(?P<sym>::[A-Za-z_][A-Za-z0-9_]*)?$")
 PREFIX_RE  = re.compile(r"^(?P<t>[a-z][a-z0-9-]*):(?P<rest>.+)$")
-PLACEHOLD  = re.compile(r"[<>$*…]|(\.\.\.)")
+# "<>", "$", "*", "..." are unfilled templates; "[user-home]" / "[project-home]" are the
+# redaction placeholders the published tree uses (scripts/check-redacted.sh). Both are
+# claims about *something*, so neither is a path this tree is expected to contain -- and an
+# unescaped [user-home] in a regex is a character class, which is how this crashed the
+# published gate with "bad character range u-h".
+PLACEHOLD  = re.compile(r"[<>$*…]|(\.\.\.)|\[[a-z][a-z0-9-]*\]")
 PROTOCOL   = re.compile(r"^(?:https?|mailto|ssh|git|sha256|sha)[:,@]")
 REMOTE_ABS = re.compile(r"^/(?:opt/loom|opt/llama|home/[user]/deploy|home/[user]/loom)")
 
@@ -228,7 +233,13 @@ else:
 # ---------------------------------------------------------------- class 3 --------
 NINST   = re.compile(r"not installed|is not available|absent on", re.I)
 CMD_TOK = re.compile(r"`([A-Za-z][A-Za-z0-9_+.-]*)`")
-REMOTE  = re.compile(r"on [gpu-host]|192\.168\.4\.|on [emulator-host]", re.I)
+# Built from escaped literals on purpose. A hostname inside a regex is code, and the published
+# tree rewrites hostnames to bracketed placeholders ("[gpu-host]"), which a regex reads as a
+# character class -- that crashed the published gate with "bad character range u-h". Escaping makes
+# the scrubbed form ("on [gpu-host]") a literal that matches literally, which is what it is.
+REMOTE_HOSTS = ("[gpu-host]", "[emulator-host]")
+REMOTE = re.compile(
+    "|".join(["on " + re.escape(h) for h in REMOTE_HOSTS] + [r"192\.168\.4\."]), re.I)
 p3 = dict(lines=0, verified=0, bad=0, skip_remote=0, skip_nocmd=0)
 for f in corpus:
     rel = os.path.relpath(f, ROOT)

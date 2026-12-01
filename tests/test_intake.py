@@ -873,6 +873,15 @@ class TestShippedPackages(unittest.TestCase):
     Reader-translated with a Lark certificate."""
 
     def test_44_kvstore_source_bound_admits(self):
+        # The published tree carries a redacted provenance path ([project-home]/...), which is
+        # deliberately not absolute: the program it binds to is not published. A source-bound
+        # admission is exactly the claim "the source at this path matches this package", so it
+        # cannot be checked where the source is absent. Skip there, and say why -- the alternative
+        # is a test that either lies (pretends to verify) or fails for the wrong reason.
+        prov = (ROOT / "kernels" / "kvstore-paged-f16" / "provenance.json").read_text()
+        if "[project-home]" in prov or "[user-home]" in prov:
+            self.skipTest("redacted tree: the source-bound program is not published, so the "
+                          "binding cannot be re-verified here")
         report, code = admit_package(
             ROOT / "kernels" / "kvstore-paged-f16",
             strict=True,
