@@ -46,7 +46,7 @@
   "evidence": [
     {
       "path": "spec.lean",
-      "sha256": "5948ef926c55b0a4f547aaf2bc11d737b82924025e35cdd75ef3d971cf25666b"
+      "sha256": "7ec345119a813501cbf971d1baddfd0e21891a23a237acd266205c021d18f1c3"
     },
     {
       "path": "certificates/kernel.gfx1201.hsaco",
@@ -75,6 +75,7 @@
     "kind": "source-extraction",
     "source": {
       "program_path": "[project-home]/projects/inkling/tmp/reproduce/live/llm.13762314.loom",
+      "external": true,
       "program_sha256": "13762314b8c0693dc5ee09068a180e6a808c9515a5972096dc2211fccfeaa3e6",
       "line_ranges": [
         [
@@ -90,7 +91,7 @@
     },
     "proof": {
       "path": "spec.lean",
-      "sha256": "5948ef926c55b0a4f547aaf2bc11d737b82924025e35cdd75ef3d971cf25666b",
+      "sha256": "7ec345119a813501cbf971d1baddfd0e21891a23a237acd266205c021d18f1c3",
       "module": "WaveTheorem.Campaign.KvStorePaged"
     }
   }

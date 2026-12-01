@@ -39,13 +39,50 @@ import os, re, sys
 work = sys.argv[1]
 ns_re = re.compile(r"^\s*namespace\s+(.+?)\s*$")
 end_re = re.compile(r"^\s*end(?:\s+(\S+))?\s*(?:--.*)?$")
-thm_re = re.compile(r"^\s*(?:protected\s+)?theorem\s+([A-Za-z_][A-Za-z0-9_]*)")
+# Lean theorem names may be dotted (`theorem Device.wavesPerCu_le_slots`);
+# capture the whole dotted identifier.
+thm_re = re.compile(
+    r"^\s*(?:protected\s+)?theorem\s+"
+    r"([A-Za-z_][A-Za-z0-9_?'']*(?:\.[A-Za-z_][A-Za-z0-9_?'']*)*)")
 
 def dotted(name: str) -> list[str]:
     parts = []
     for piece in name.split():
         parts.extend(p for p in piece.split(".") if p)
     return parts
+
+
+def scan(path: str):
+    """Yield (line_no, code) with comments removed. Lean comments: block
+    `/- ... -/` (they nest), line `--` to end of line. A depth counter tracks
+    block-comment nesting across lines."""
+    depth = 0
+    with open(path, encoding="utf-8") as fh:
+        for i, line in enumerate(fh, 1):
+            out = []
+            j, n = 0, len(line)
+            while j < n:
+                if depth:
+                    o, c = line.find("/-", j), line.find("-/", j)
+                    if o == -1 and c == -1:
+                        break
+                    if o != -1 and (c == -1 or o < c):
+                        depth += 1
+                        j = o + 2
+                    else:
+                        depth -= 1
+                        j = c + 2
+                else:
+                    if line.startswith("/-", j):
+                        depth += 1
+                        j += 2
+                    elif line.startswith("--", j):
+                        break
+                    else:
+                        out.append(line[j])
+                        j += 1
+            yield i, "".join(out).strip()
+
 
 def walk(d: str):
     for root, dirs, files in os.walk(d):
@@ -58,35 +95,35 @@ files = ["WaveTheorem.lean"] + sorted(walk("WaveTheorem"))
 rows = []
 for path in files:
     stack: list[str] = []
-    with open(path, encoding="utf-8") as fh:
-        for i, line in enumerate(fh, 1):
-            if line.lstrip().startswith("//"):
-                continue
-            m = ns_re.match(line)
-            if m:
-                # a bare `namespace` opens a local scope: nothing to push
-                if m.group(1).strip():
-                    stack = dotted(m.group(1))
-                continue
-            m = end_re.match(line)
-            if m:
-                if m.group(1) is None:
-                    stack = []
+    for i, line in scan(path):
+        if not line:
+            continue
+        m = ns_re.match(line)
+        if m:
+            # a bare `namespace` opens a local scope: nothing to push;
+            # a named one EXTENDS the current stack (nested namespaces)
+            if m.group(1).strip():
+                stack = stack + dotted(m.group(1))
+            continue
+        m = end_re.match(line)
+        if m:
+            if m.group(1) is None:
+                stack = []
+            else:
+                want = dotted(m.group(1))
+                if stack[-len(want):] == want:
+                    stack = stack[: len(stack) - len(want)]
                 else:
-                    want = dotted(m.group(1))
-                    if stack[-len(want):] == want:
-                        stack = stack[: len(stack) - len(want)]
-                    else:
-                        # named end that does not match the tracked stack:
-                        # drop the deepest level (Lean files here are regular)
-                        stack = stack[:-1] if stack else []
-                continue
-            m = thm_re.match(line)
-            if m:
-                rows.append((".".join(stack + [m.group(1)]), path, i))
+                    # named end that does not match the tracked stack:
+                    # drop the deepest level (Lean files here are regular)
+                    stack = stack[:-1] if stack else []
+            continue
+        m = thm_re.match(line)
+        if m:
+            rows.append((".".join(stack + [m.group(1)]), path, i))
 
 with open(os.path.join(work, "theorems.tsv"), "w") as fh:
-    fh.write("\n".join("\t".join(r) for r in rows) + "\n")
+    fh.write("\n".join("\t".join(str(x) for x in r) for r in rows) + "\n")
 print(f"theorem-index: {len(rows)} theorems across {len(files)} files", file=sys.stderr)
 if not rows:
     sys.exit("theorem-index: no theorems found (wrong tree root?)")
@@ -99,8 +136,17 @@ python3 - "$WORK" <<'PY'
 import os, sys
 work = sys.argv[1]
 rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(work, "theorems.tsv"))]
+by_file = {}
+for fqn, path, _ in rows:
+    by_file.setdefault(path, []).append(fqn)
 with open(os.path.join(work, "axioms.lean"), "w") as fh:
-    fh.write("import WaveTheorem\n")
+    # import every module that carries a listed theorem: the root module only
+    # imports 11 of the 27 library files, and a `#print axioms FQN` needs the
+    # defining module in scope.
+    for path in sorted(by_file):
+        mod = "WaveTheorem" if path == "WaveTheorem.lean" else path[:-5].replace("/", ".")
+        fh.write(f"import {mod}\n")
+    fh.write("\n")
     for fqn, _, _ in rows:
         fh.write(f"#print axioms {fqn}\n")
 PY
@@ -132,13 +178,14 @@ for manifest in sorted(glob.glob("kernels/*/certificates/manifest.json")):
         if c.get("theorem"):
             theorems.append(c["theorem"])
     lark_report = os.path.join(os.path.dirname(manifest), "lark", "report.json")
+    is_template = os.path.basename(pkg_dir).startswith("_template")
     if os.path.isfile(lark_report):
         kind = "lark verifier (report.json; recheck with `make verify`)"
     elif d.get("claims"):
-        kind = "none (template stub)" if pkg.startswith("_template") else "not recheckable"
+        kind = "none (template stub)" if is_template else "not recheckable"
     else:
         kind = "none"
-    if pkg.startswith("_template"):
+    if is_template:
         kind = "template stub"
     status_s = ", ".join(f"{k} x{v}" for k, v in sorted(statuses.items())) or "-"
     thm_s = ", ".join(f"`{t}`" for t in theorems) or "-"
@@ -159,11 +206,17 @@ rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(work, "theorems.ts
 certs = [l.rstrip("\n").split("\t") for l in open(os.path.join(work, "certs.tsv"))]
 
 ax = {}
-pat = re.compile(r"^(\S+) depends on axioms: \[(.*?)\]")
+pat_dep = re.compile(r"^'(.*)' depends on axioms: \[(.*)\]$")
+pat_none = re.compile(r"^'(.*)' does not depend on any axioms$")
 for line in open(os.path.join(work, "axioms.out"), encoding="utf-8", errors="replace"):
-    m = pat.match(line.strip())
+    line = line.strip()
+    m = pat_dep.match(line)
     if m:
         ax[m.group(1)] = [a.strip() for a in m.group(2).split(",") if a.strip()]
+        continue
+    m = pat_none.match(line)
+    if m:
+        ax.setdefault(m.group(1), [])
 missing = [fqn for fqn, _, _ in rows if fqn not in ax]
 if missing:
     sys.exit(f"theorem-index: no axiom line for {len(missing)} theorems, e.g. {missing[:3]}")

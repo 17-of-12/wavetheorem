@@ -71,31 +71,35 @@ fi
 CORE="scripts/doc-staleness-check.py"
 
 if [ "$SELF_TEST" -eq 1 ]; then
-  # The whole tree (minus gitignored scratch: .git, .lake, tmp, the pinned
-  # LARK checkout, the venvs) copied into a temp root under a hermetic fake
-  # HOME, so the docs' real path claims resolve against the real files and the
-  # known search trees exist as empty/controlled trees. One false claim per
-  # class is appended to the README copy; the gate must fail on each, naming
-  # its class.
+  # README + the pin files + a synthetic ledger, copied into a temp root under a
+  # hermetic fake HOME, so the docs' real path claims resolve against the real
+  # files and the known search trees exist as empty/controlled trees. Every
+  # search tree must EXIST in the temp root: an absent tree makes the [path]
+  # class skip unresolvable claims as "tree absent", which would let the
+  # injected ghost-path claim pass. One false claim per class is appended to
+  # the README copy; the gate must fail on each, naming its class.
   T=$(mktemp -d "${TMPDIR:-/tmp}/doc-staleness-selftest.XXXXXX") || exit 2
   trap 'rm -rf "$T"' EXIT
   REPO="$T/repo"
-  mkdir -p "$REPO" \
+  mkdir -p "$REPO/docs" "$REPO/reference" "$REPO/third_party/lark/lean" \
            "$T/inkling" \
            "$T/home/rocjitsu-[emulator-host]/src/rocm-systems/emulation/rocjitsu"
-  ( cd "$ROOT" && tar --exclude=.git --exclude=.lake --exclude=tmp \
-      --exclude=third_party/lark --exclude=.venv-lark \
-      --exclude=__pycache__ --exclude=.pytest_cache -cf - . ) \
-    | ( cd "$REPO" && tar -xf - ) || exit 2
-  if [ ! -f "$REPO/docs/34-DEPLOYMENT-LEDGER.md" ]; then
-    # The release tree ships no live ledger: a synthetic one keeps the [hash]
-    # class live in the selftest.
-    mkdir -p "$REPO/docs"
-    cat > "$REPO/docs/34-DEPLOYMENT-LEDGER.md" <<'LEDGER'
+  cp "$ROOT/README.md" "$REPO/README.md" || exit 2
+  if [ -f "$ROOT/lean-toolchain" ]; then
+    cp "$ROOT/lean-toolchain" "$REPO/lean-toolchain"
+  else
+    echo "leanprover/lean4:v4.36.0" > "$REPO/lean-toolchain"
+  fi
+  # Stub of the pinned verifier checkout: the [path] class needs the tree to
+  # exist (see above); its toolchain pin keeps the verifier [pin] class live.
+  echo "leanprover/lean4:v4.19.0" > "$REPO/third_party/lark/lean/lean-toolchain"
+  echo "0.3.0" > "$REPO/reference/hrx-system"
+  # The release tree ships no live ledger: a synthetic one keeps the [hash]
+  # class live in the selftest.
+  cat > "$REPO/docs/34-DEPLOYMENT-LEDGER.md" <<'LEDGER'
 | row one (2026-11-28) | current | `113c95b7adade76d30b68366caa995cc6cb3f1c80c0caeb0553ffc9cc4238224` |
 | row two (2026-11-27) | superseded | `3a111c8a5efd8251e3546dd8dddf53d927873cef95058952f89bd7c6502e4d54` |
 LEDGER
-  fi
   {
     echo ""
     echo 'Self-test: the module `ghost/selftest_ghost_module_xyz.py` lives in this repo.'

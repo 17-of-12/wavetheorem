@@ -54,7 +54,7 @@ trap 'rm -f "$GATE_OUT"' EXIT
 mapfile -d '' -t FILES < <(
   find . \
     \( -name .git -o -name .lake -o -name .venv-lark \
-       -o -name third_party/lark -o -name tmp -o -name __pycache__ \
+       -o -path '*/third_party/lark' -o -name tmp -o -name __pycache__ \
        -o -name .pytest_cache \) -prune -o -type f -print0 | sort -z
 )
 

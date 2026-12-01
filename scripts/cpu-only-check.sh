@@ -76,7 +76,17 @@ sys.exit(1 if bad else 0)
 PY
 
 echo "== pytest suite =="
-python3 -m pytest tests -q 2>&1 | tail -20
+# The suite's exit status must reach the gate: capture to a run-scoped log
+# and branch on the real exit code (a `| tail` pipeline returns tail's status
+# in shells where pipefail is not in effect, which used to let a red suite
+# print its failures and still green the gate).
+pytest_log="$GATE_TMP/pytest.log"
+if ! python3 -m pytest tests -q > "$pytest_log" 2>&1; then
+  tail -20 "$pytest_log"
+  echo "pytest suite FAILED (full log: $pytest_log)"
+  exit 1
+fi
+tail -3 "$pytest_log"
 
 # --- documentation staleness (paths, hashes, not-installed, pins) ------------
 # Machine-checks the doc claims the ledger check does not cover: backticked path
@@ -125,10 +135,13 @@ require_log "$GATE_TMP/nanoda/nanoda-bad.out"
 # gitignored (`make deps` creates them: third_party/lark + .venv-lark).
 LARK=third_party/lark
 [ -d "$LARK/.git" ] || LARK=tmp/lark
-if [ -x .venv-lark/bin/python ]; then
-  VENV=.venv-lark/bin/python
-elif [ -x tmp/venv-lark/bin/python ]; then
-  VENV=tmp/venv-lark/bin/python
+# Absolute venv path: the test invocation does `cd "$LARK"` first, and a
+# relative path would no longer resolve from there.
+REPO_ROOT=$(pwd)
+if [ -x "$REPO_ROOT/.venv-lark/bin/python" ]; then
+  VENV="$REPO_ROOT/.venv-lark/bin/python"
+elif [ -x "$REPO_ROOT/tmp/venv-lark/bin/python" ]; then
+  VENV="$REPO_ROOT/tmp/venv-lark/bin/python"
 else
   VENV=
 fi

@@ -15,7 +15,7 @@ A research project by **[17 of 12](https://github.com/17-of-12)**.
 The Lean/verification half of the wave-theorem kernel programme, as a
 self-contained release:
 
-- **The library.** `WaveTheorem/` plus `WaveTheorem.lean` (27 files, 259
+- **The library.** `WaveTheorem/` plus `WaveTheorem.lean` (27 files, 256
   theorems) — core-only Lean 4: pure 64-bit address/layout arithmetic for
   RDNA4 (`gfx1201`) GPU kernels written in Loom IR. Paged KV offset models
   (f16, int8, fp8), indirect (page-table) addressing with unique-writer
@@ -41,7 +41,7 @@ self-contained release:
 
 ## Proved, modelled, out of scope
 
-- **Proved (PROVED_KERNEL).** 259 theorems, each with its transitive axiom
+- **Proved (PROVED_KERNEL).** 256 theorems, each with its transitive axiom
   footprint listed in `THEOREMS.md`. The audited axiom set is
   `{propext, Classical.choice, Quot.sound}`: a build-time audit
   (`WaveTheorem/Checks/AxiomAudit.lean`, run as a `lakefile.toml`
@@ -111,7 +111,7 @@ lark-CLI venv). No ROCm device anywhere.
 ## Layout
 
 ```
-WaveTheorem/            the trusted library (27 files, 259 theorems)
+WaveTheorem/            the trusted library (27 files, 256 theorems)
 WaveTheorem.lean        root import
 kernels/<name>/         one directory per kernel: .loom source, contract.json,
                         fixtures, README.md, provenance.json, certificates/

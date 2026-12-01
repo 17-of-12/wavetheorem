@@ -38,6 +38,7 @@ all: build gate
 # deps: elan, both toolchains, pinned LARK checkout + patch, lark CLI venv
 # ---------------------------------------------------------------------------
 deps:
+	set -euo pipefail
 	@echo "== deps: elan + toolchains + pinned LARK checkout =="
 	if ! command -v elan >/dev/null 2>&1 && [ ! -x "$(ELAN_BIN)/elan" ]; then
 	  echo "== deps: installing elan =="
@@ -66,9 +67,9 @@ deps:
 	fi
 	git -C "$(LARK_DIR)" reset --hard --quiet "$(BASE_COMMIT)"
 	git -C "$(LARK_DIR)" clean -fdq
-	git -C "$(LARK_DIR)" apply --check "$(LARK_PATCH)"
-	git -C "$(LARK_DIR)" apply --quiet "$(LARK_PATCH)"
-	echo "deps: pinned checkout at $(BASE_COMMIT) + lark-loom-v0.patch"
+	git -C "$(LARK_DIR)" apply --check "$(CURDIR)/$(LARK_PATCH)"
+	git -C "$(LARK_DIR)" apply --quiet "$(CURDIR)/$(LARK_PATCH)"
+	echo "deps: pinned checkout at $(BASE_COMMIT) + $(LARK_PATCH)"
 	if [ ! -x "$(VENV)/bin/lark" ]; then
 	  echo "== deps: lark CLI venv (.venv-lark) =="
 	  python3 -m venv "$(VENV)"
@@ -90,6 +91,7 @@ deps:
 # build: outer tree under its pinned 4.36.0 (content-addressed; ~0.2 s no-op)
 # ---------------------------------------------------------------------------
 build:
+	set -euo pipefail
 	@echo "== build: lake build (outer tree, lean4:v4.36.0) =="
 	timeout 1800 lake build
 	@echo "build: OK"
@@ -98,6 +100,7 @@ build:
 # gate: the full CPU-only gate (also runs `make build` internally as step 1)
 # ---------------------------------------------------------------------------
 gate:
+	set -euo pipefail
 	@echo "== gate: scripts/cpu-only-check.sh =="
 	timeout 5400 ./scripts/cpu-only-check.sh
 	@echo "gate: OK"
@@ -106,6 +109,7 @@ gate:
 # verify: pinned patch from a pristine base + certificate rechecks (4.19)
 # ---------------------------------------------------------------------------
 verify:
+	set -euo pipefail
 	@echo "== verify: pinned patch from a pristine base =="
 	timeout 3600 ./scripts/verify-patch.sh
 	@echo "== verify: certificate rechecks (Lark verifier, lean4:v4.19.0) =="
