@@ -1,0 +1,6 @@
+{
+  "operation": "flash-attention ts2 (gfx1201 twin), kernel g_ink_attention_flash2_ts2_rdna4",
+  "status": "not_attempted",
+  "blocked": "vector.mma / fragments unmodelled (docs/08 s3)",
+  "source_sha256": "e7ce63eff482e9f909203026a7f3e0c57ceecee0b0bb74c44a5550a16a9ed647"
+}

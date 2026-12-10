@@ -1,3 +1,9 @@
+---
+status: superseded
+owner: programme
+superseded_by: docs/46-PROGRAMME-DIRECTION.md
+---
+
 # 13 — Roadmap: dual-target, upstream backends, public release
 
 Source: `~/Downloads/waveproof-dual-architecture-open-source-handoff.md` (2026-11-24),

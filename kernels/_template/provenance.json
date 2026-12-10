@@ -1,1 +1,10 @@
-null
+{
+ "schema_version": 1,
+ "kernel_id": "REPLACE-ME",
+ "source": {
+  "repo": "REPLACE-ME",
+  "revision": "0000000000000000000000000000000000000000",
+  "origin": "PLACEHOLDER"
+ },
+ "notes": "PLACEHOLDER: where this kernel came from, and what was changed."
+}

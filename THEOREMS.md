@@ -6,7 +6,7 @@
 
 Scope: every `theorem` in the trusted library (`WaveTheorem.lean` plus
 `WaveTheorem/`), with its transitive axiom footprint from `#print axioms`
-under the pinned 4.36.0 toolchain. 256 theorems,
+under the pinned 4.36.0 toolchain. 266 theorems,
 26 files. The per-package `kernels/*/spec.lean`
 files are package-level copies of library modules; their theorems are
 listed once, here. A blank axiom cell means `#print axioms` reported none.
@@ -124,18 +124,28 @@ listed once, here. A blank axiom cell means `#print axioms` reported none.
 | `WaveTheorem.Campaign.commonScale_pos` | `WaveTheorem/Campaign/KvScale.lean` | 97 | propext |
 | `WaveTheorem.Campaign.roundsTo_quantize` | `WaveTheorem/Campaign/KvScale.lean` | 109 | propext, Classical.choice, Quot.sound |
 | `WaveTheorem.Campaign.quantize_eq_scaled` | `WaveTheorem/Campaign/KvScale.lean` | 140 | propext, Quot.sound |
-| `WaveTheorem.Campaign.kvSlot_eq_pageAddress` | `WaveTheorem/Campaign/KvStorePaged.lean` | 95 | — |
-| `WaveTheorem.Campaign.kvSlot_lt` | `WaveTheorem/Campaign/KvStorePaged.lean` | 105 | propext, Classical.choice, Quot.sound |
-| `WaveTheorem.Campaign.kvSlot_inj` | `WaveTheorem/Campaign/KvStorePaged.lean` | 124 | propext, Classical.choice, Quot.sound |
-| `WaveTheorem.Campaign.kvBytes_inj_unbounded_refuted` | `WaveTheorem/Campaign/KvStorePaged.lean` | 153 | propext, Quot.sound |
-| `WaveTheorem.Campaign.kvBytes_inj` | `WaveTheorem/Campaign/KvStorePaged.lean` | 173 | propext, Classical.choice, Quot.sound |
-| `WaveTheorem.Campaign.kvBytes_plane_succ` | `WaveTheorem/Campaign/KvStorePaged.lean` | 216 | propext |
-| `WaveTheorem.Campaign.kvBytes_lt` | `WaveTheorem/Campaign/KvStorePaged.lean` | 226 | propext, Classical.choice, Quot.sound |
-| `WaveTheorem.Campaign.kvBytes_fixture_g_kv_offset` | `WaveTheorem/Campaign/KvStorePaged.lean` | 248 | — |
-| `WaveTheorem.Campaign.kvBytes_fixture_g_kv_offset8` | `WaveTheorem/Campaign/KvStorePaged.lean` | 254 | — |
-| `WaveTheorem.Campaign.f16StoreElem_eq_tileIndex` | `WaveTheorem/Campaign/KvStorePaged.lean` | 282 | — |
-| `WaveTheorem.Campaign.f16Store_cover` | `WaveTheorem/Campaign/KvStorePaged.lean` | 295 | propext, Classical.choice, Quot.sound |
-| `WaveTheorem.Campaign.f16Store_bytes` | `WaveTheorem/Campaign/KvStorePaged.lean` | 334 | propext, Classical.choice, Quot.sound |
+| `WaveTheorem.Campaign.kvSlot_eq_pageAddress` | `WaveTheorem/Campaign/KvStorePaged.lean` | 114 | — |
+| `WaveTheorem.Campaign.kvSlot_lt` | `WaveTheorem/Campaign/KvStorePaged.lean` | 124 | propext, Classical.choice, Quot.sound |
+| `WaveTheorem.Campaign.kvSlot_inj` | `WaveTheorem/Campaign/KvStorePaged.lean` | 143 | propext, Classical.choice, Quot.sound |
+| `WaveTheorem.Campaign.kvBytes_inj_unbounded_refuted` | `WaveTheorem/Campaign/KvStorePaged.lean` | 172 | propext, Quot.sound |
+| `WaveTheorem.Campaign.kvBytes_inj` | `WaveTheorem/Campaign/KvStorePaged.lean` | 192 | propext, Classical.choice, Quot.sound |
+| `WaveTheorem.Campaign.kvBytes_plane_succ` | `WaveTheorem/Campaign/KvStorePaged.lean` | 235 | propext |
+| `WaveTheorem.Campaign.kvBytes_lt` | `WaveTheorem/Campaign/KvStorePaged.lean` | 245 | propext, Classical.choice, Quot.sound |
+| `WaveTheorem.Campaign.kvBytes_fixture_g_kv_offset` | `WaveTheorem/Campaign/KvStorePaged.lean` | 267 | — |
+| `WaveTheorem.Campaign.kvBytes_fixture_g_kv_offset8` | `WaveTheorem/Campaign/KvStorePaged.lean` | 273 | — |
+| `WaveTheorem.Campaign.f16StoreElem_eq_tileIndex` | `WaveTheorem/Campaign/KvStorePaged.lean` | 301 | — |
+| `WaveTheorem.Campaign.f16Store_cover` | `WaveTheorem/Campaign/KvStorePaged.lean` | 314 | propext, Classical.choice, Quot.sound |
+| `WaveTheorem.Campaign.f16Store_bytes` | `WaveTheorem/Campaign/KvStorePaged.lean` | 353 | propext, Classical.choice, Quot.sound |
+| `WaveTheorem.Campaign.stride_agreement_necessary` | `WaveTheorem/Campaign/KvStorePaged.lean` | 487 | — |
+| `WaveTheorem.Campaign.stride_split_incoherent` | `WaveTheorem/Campaign/KvStorePaged.lean` | 501 | — |
+| `WaveTheorem.Campaign.stride_agreement_consistent` | `WaveTheorem/Campaign/KvStorePaged.lean` | 509 | — |
+| `WaveTheorem.Campaign.kvDeployedRegion_nondegenerate` | `WaveTheorem/Campaign/KvStorePaged.lean` | 516 | — |
+| `WaveTheorem.Campaign.deployed_stride_pair_consistent` | `WaveTheorem/Campaign/KvStorePaged.lean` | 522 | — |
+| `WaveTheorem.Campaign.f16_arena_split_refuted` | `WaveTheorem/Campaign/KvStorePaged.lean` | 536 | propext, Quot.sound |
+| `WaveTheorem.Campaign.kvBytes_coherence_forces_agreement` | `WaveTheorem/Campaign/KvStorePaged.lean` | 551 | propext, Quot.sound |
+| `WaveTheorem.Campaign.kvBytes_f16_split_refuted` | `WaveTheorem/Campaign/KvStorePaged.lean` | 571 | propext, Quot.sound |
+| `WaveTheorem.Campaign.kvPairRegion_nondegenerate` | `WaveTheorem/Campaign/KvStorePaged.lean` | 598 | — |
+| `WaveTheorem.Campaign.fp4_pair_stride_consistent` | `WaveTheorem/Campaign/KvStorePaged.lean` | 609 | — |
 | `WaveTheorem.Campaign.le_iabs` | `WaveTheorem/Campaign/Q8Quant.lean` | 97 | propext, Classical.choice, Quot.sound |
 | `WaveTheorem.Campaign.quantizeQ8_zero` | `WaveTheorem/Campaign/Q8Quant.lean` | 111 | — |
 | `WaveTheorem.Campaign.quantizeQ8_of_ne` | `WaveTheorem/Campaign/Q8Quant.lean` | 117 | — |
@@ -279,8 +289,8 @@ verifier reports recheck offline against the pinned patch (`make verify`).
 |---|---|---|---|---|
 | `fill_in_kernel_id` | `kernels/_template/certificates/` | template stub | 4 (not_attempted x4) | - |
 | `g_dsp_zero_state` | `kernels/g_dsp_zero_state/certificates/` | lark verifier (report.json; recheck with `make verify`) | 5 (proved_concrete x5) | - |
-| `kvstore-paged-f16-live` | `kernels/kvstore-paged-f16-live/certificates/` | not recheckable | 5 (proved_symbolic x4, unsupported x1) | `kvSlot_eq_pageAddress`, `kvSlot_lt`, `kvBytes_lt`, `f16Store_bytes` |
-| `kvstore-paged-f16` | `kernels/kvstore-paged-f16/certificates/` | not recheckable | 5 (proved_symbolic x4, unsupported x1) | `kvSlot_eq_pageAddress`, `kvSlot_lt`, `kvBytes_lt`, `f16Store_bytes` |
+| `kvstore-paged-f16-live` | `kernels/kvstore-paged-f16-live/certificates/` | not recheckable | 6 (proved_symbolic x5, unsupported x1) | `kvSlot_eq_pageAddress`, `kvSlot_lt`, `kvBytes_lt`, `f16Store_bytes`, `kv_agree_iff` |
+| `kvstore-paged-f16` | `kernels/kvstore-paged-f16/certificates/` | not recheckable | 10 (proved_symbolic x8, refuted x1, unsupported x1) | `kvSlot_eq_pageAddress`, `kvSlot_lt`, `kvBytes_lt`, `f16Store_bytes`, `stride_agreement_necessary`, `deployed_stride_pair_consistent`, `f16_arena_split_refuted`, `kv_agree_iff`, `fp4_pair_stride_consistent` |
 | `kvstore-paged-indirect` | `kernels/kvstore-paged-indirect/certificates/` | lark verifier (report.json; recheck with `make verify`) | 6 (not_attempted x3, proved_symbolic x3) | `LarkCertificate.indirect_unique_writer`, `LarkCertificate.page_table_coverage`, `LarkCertificate.preserves_outside_paged` |
 | `g_ink_attention_flash2_ts2_rdna4` | `kernels/q3-flash2-ts2-rdna4/certificates/` | not recheckable | 4 (not_attempted x4) | - |
 | `slot-copy-reduced` | `kernels/slot-copy-reduced/certificates/` | lark verifier (report.json; recheck with `make verify`) | 3 (proved_concrete x3) | - |

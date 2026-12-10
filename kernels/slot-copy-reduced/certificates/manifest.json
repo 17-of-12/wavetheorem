@@ -15,17 +15,134 @@
   "claims": [
     {
       "property": "bounds_in_allocation",
-      "scope": "reduced slot-copy fixture, grid 3x1x1 of 64 lanes, 96 channels, mutable dst; lark check rechecked",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 3,
+          "max": 3
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 64,
+          "max": 64
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": true,
+          "values": [
+            "none"
+          ]
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            true
+          ]
+        },
+        "parametric": [],
+        "note": "reduced slot-copy fixture, grid 3x1x1 of 64 lanes, 96 channels, mutable dst; lark check rechecked"
+      },
       "status": "proved_concrete"
     },
     {
       "property": "coverage_exactly_once",
-      "scope": "reduced slot-copy fixture, grid 3x1x1 of 64 lanes, 96 channels, mutable dst; lark check rechecked",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 3,
+          "max": 3
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 64,
+          "max": 64
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": true,
+          "values": [
+            "none"
+          ]
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            true
+          ]
+        },
+        "parametric": [],
+        "note": "reduced slot-copy fixture, grid 3x1x1 of 64 lanes, 96 channels, mutable dst; lark check rechecked"
+      },
       "status": "proved_concrete"
     },
     {
       "property": "race_freedom",
-      "scope": "reduced slot-copy fixture, grid 3x1x1 of 64 lanes, 96 channels, mutable dst; lark check rechecked",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 3,
+          "max": 3
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 64,
+          "max": 64
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": true,
+          "values": [
+            "none"
+          ]
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            true
+          ]
+        },
+        "parametric": [],
+        "note": "reduced slot-copy fixture, grid 3x1x1 of 64 lanes, 96 channels, mutable dst; lark check rechecked"
+      },
       "status": "proved_concrete"
     }
   ],
@@ -40,11 +157,11 @@
     },
     {
       "path": "certificates/lark/report.json",
-      "sha256": "10368737b5cd7acf0dbd202dbc7c97d945f9c85039365b82c08017bcc1b621a5"
+      "sha256": "ec92bd239280336d6081f3015f1788feccaf1eeae14f2a1a26b3f5571871c230"
     },
     {
       "path": "certificates/lark/Main.lean",
-      "sha256": "868225cc70a571f6313bb0618a4a5e6a42b5e0c0e7e38771b468782ae48b9333"
+      "sha256": "0a5a7f9cfba09f82fc588de1c561d62f7214d9058fae359903651a4fc816b1c2"
     },
     {
       "path": "certificates/lark/kernel.loom",

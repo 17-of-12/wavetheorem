@@ -1,0 +1,222 @@
+{
+  "_comment": "The pair registry for scripts/arena-geometry-check.py. One entry per (program, storage, deck) triple the project has ever served or staged, each pinned by the sha256 of BOTH files plus the deck it was built for. A registered entry whose file hash moved is a refusal (UNPARSABLE_PAIR), never a silent re-check: the f16 window's work directory put a *reference f16* storage beside an *fp8* program, and a gate that guesses pairings is a gate that passes the wrong pair. Programs under a directory named in pairing_hints are paired with the hinted storage instead of being guessed. Deck pools come from the package's prepare.loom / @llm_decks; memory_bytes is the serve-time memory_bytes.",
+  "note": "Every pair the gate can resolve on disk. `expect` is the conclusion recorded when the pair was triaged; `run_registry` re-checks the artifacts' sha256 before running and refuses to certify a pair whose inputs changed. bf-4x196k moved to `unavailable` (its storage.loom disappeared from the shared tree; the program hash still verifies) and the two f16 pairs refuse for the reasons their sources contain: the variant is a layout split (1,024-B planes read vs 2,048-B written) and the reference pair's address range (408,223,235,072 B) exceeds the arena its storage declares (68,719,476,736 B). f16-arena-converted (added 2026-12-06 by apu-f16-wconv-20261206) is the converted variant -- every KV-pool kernel at the readers' 2,048 B/plane geometry -- and was registered as `pass` from HEAD 7b723d7's verdict; that verdict came from an `index.assume` parser that matched no constraint at all, so the entry is re-triaged to `refuse:OUT_OF_BOUNDS` like the reference pair (see scripts/arena-geometry-check.py da3bcd9 and that window's REPORT.md). The superseded `refuse:POOL_NOT_ADMITTED` for f16-window-base asserted the program admits pool <= 2,097,152 while the storage passes 4,194,304; the source declares `index.assume %pool_arg [range(%pool_arg, 16, 4194304)]` (base.llm:20752), which admits 4,194,304, so the pool check never fired for that pair.",
+  "pairing_hints": {
+    "[project-home]/projects/loom-optimized/tools/c2/apu-f16-arena-20261206/work": "ref"
+  },
+  "pairs": [
+    {
+      "deck": {
+        "context": 196608,
+        "memory_bytes": 68719476736,
+        "rows": 4
+      },
+      "expect": "pass",
+      "name": "apu-rebase-fp8-assume-honest",
+      "note": "registered 2026-12-07 by apu-rebase-20261206/assume-honesty: the rebased program with its KV-addressing assumes narrowed to the storage's geometry - 9 plane assumes (8 `layer_arg` + 1 `kv_slot_arg`) 0..47 -> 0..7 (planes 16, 2 planes per layer, so the highest plane is 15 and the highest layer index (16-1)//2 = 7) and 16 pool assumes 2147483584 -> 4194304 for the 1,024 B/plane (kv) region / -> 16777216 for the 2,048 B/plane x 2 (draft) region, because the storage passes pool 4,194,304 and 16,777,216 for those regions (4 rows x 196,608 context = 786,432 slots per row-deck; 2^22 slots x 16 planes x 1,024 B = 68,719,476,736 B = the serve-time memory_bytes). Deck arithmetic and the per-line justification: tools/c2/apu-rebase-20261206/out/assumes-patch.json (25 clauses). The 1,024-region max_offset drops 408,223,235,072 -> 64,625,851,392 (margin 4,093,625,344); the 2,048 region 34,762,422,272 (margin 33,957,054,464). Compile parity: 16 roots x {gfx1151,gfx1201} compiled from both programs with hrx_loom 0.3.0 - 29 ok, 3 pre-existing AMDGPU/023 failures on gfx1201 (the fp8 flash2 family, recorded as 'converted'/gfx1201 in records/compile-matrix.json), 13 artifacts byte-identical, 0 regressions (records table tools/c2/apu-rebase-20261206/out/compile-honest.json). Negative controls: restoring ONE 0..47 clause reproduces refuse:OUT_OF_BOUNDS (tools/c2/apu-rebase-20261206/records/gate-controls.json holds all three single-variable controls and their gate reports); with the pool clause patched and the layer clause left at 0..47 the gate still refuses OUT_OF_BOUNDS, and with the layer clause patched and the pool left at 2147483584 it already passed - so the layer/plane fix is what moves the verdict and the pool narrowing does not weaken anything. This is the registry's first expect:pass entry; the unpatched apu-rebase-fp8 triple stays registered as refuse:OUT_OF_BOUNDS beside it.",
+      "program": "[project-home]/projects/loom-optimized/tools/c2/apu-rebase-20261206/out/llm.rebase-fp8.honest.loom",
+      "program_sha256": "c8ab834bde52a74fa30ee90ec4d8853adad66c04d46d9f026081bb10e9e8d6e3",
+      "storage": "[project-home]/projects/loom-optimized/tools/c2/apu-rebase-20261206/out/storage.rebase-fp8.loom",
+      "storage_note": "the rebase fp8 storage: kv region 1,024 B/plane x 16 planes (pool 4,194,304 at 64 GiB), draft region 2,048 B/plane x 2; byte-identical to the deployed fp8 storage the bf-4x196k entry names (5133094f...)",
+      "storage_sha256": "5133094f7abd220a5daab1f4a352942af1086791ba7e51dea578b151e1fd173f"
+    },
+    {
+      "deck": {
+        "context": 196608,
+        "memory_bytes": 68719476736,
+        "rows": 4
+      },
+      "expect": "refuse:STRIDE_MISMATCH",
+      "name": "f16-arena-variant",
+      "program": "[project-home]/projects/loom-optimized/tools/c2/apu-f16-arena-20261206/work/ours_f16.llm",
+      "program_sha256": "8b470204886afd5f8513fb21015372a161f8d88427897eb696bd5b2ea27fb39b",
+      "storage": "[project-home]/projects/loom-optimized/tools/c2/apu-f16-arena-20261206/data-evidence/stage0.json",
+      "storage_note": "the Stage-0 record of the reference f16 storage the window served the candidate with (storage_sha256 d1b75d64..., kv_position_bytes 2048, plane_count 16, bytes_per_position 32768, derived_pool 2097152, memory_bytes 68719476736). The reference storage.loom itself has no local copy.",
+      "storage_sha256": "06935c50c0b81f2c56fd34e335cf3dfb2481d11d1a18647d7df3bcf491cafa60",
+      "storage_source_sha256": "d1b75d6420b892c6b297ed3f73331faa349f0f0f4f514e7a450d8f9327ebc666"
+    },
+    {
+      "deck": {
+        "context": 196608,
+        "memory_bytes": 68719476736,
+        "rows": 4
+      },
+      "expect": "refuse:OUT_OF_BOUNDS",
+      "name": "f16-arena-converted",
+      "program": "[project-home]/projects/loom-optimized/tools/c2/apu-f16-wconv-20261206/work/ours_f16_wconv.llm",
+      "program_sha256": "38113dada3a55cfa9c5b48a3c0c243078fd519f5fa1bfcaf59d2fed689c7caf4",
+      "storage": "[project-home]/projects/loom-optimized/tools/c2/apu-f16-arena-20261206/data-evidence/stage0.json",
+      "storage_note": "the same Stage-0 record of the reference f16 storage the f16 window served the candidate with (kv_position_bytes 2048, plane_count 16, bytes_per_position 32768, derived_pool 2097152, memory_bytes 68719476736). The converted program (patch_f16_writers.py + strip_orphan_addr.py over ours_f16.llm, sha 8b470204...) puts every KV-pool kernel -- the 4 writers and the 8 remaining fp8 readers -- at the readers' 2,048 B/plane geometry; the orphaned e4m3 addresser definition is stripped because the gate claims a dead definition's stride (both the HEAD and the working-tree gate; the def is preserved verbatim in the window's e4m3_addr_def_preserved.txt). Re-triaged from `pass`: that expectation was read off HEAD 7b723d7, whose resolve_assume parsed no index.assume and so reported max_offset 4,294,967,296 (an unresolved i32 opaque) instead of the program's own 408,424,577,024 - 16 planes x pool 2,097,152 x 2,048 B plus the plane index the addressers actually carry (mul(%layer_arg,2) reaching 94 planes against 16 declared).",
+      "storage_sha256": "06935c50c0b81f2c56fd34e335cf3dfb2481d11d1a18647d7df3bcf491cafa60",
+      "storage_source_sha256": "d1b75d6420b892c6b297ed3f73331faa349f0f0f4f514e7a450d8f9327ebc666"
+    },
+    {
+      "deck": {
+        "context": 196608,
+        "memory_bytes": 134217728,
+        "pools": {
+          "draft": 1024,
+          "kv": 4194304
+        },
+        "rows": 4
+      },
+      "expect": "refuse:OUT_OF_BOUNDS",
+      "name": "f16-window-base",
+      "program": "[project-home]/projects/loom-optimized/tools/c2/apu-f16-arena-20261206/work/base.llm",
+      "program_sha256": "854354a3579fe00021a2f8e55f36a81beb0ecf627ff2b3471cab1588fd077360",
+      "storage": "[project-home]/projects/loom-optimized/tools/c2/apu-f16-arena-20261206/work/ref/storage.loom",
+      "storage_note": "base.llm is byte-identical to the BF program (same sha256); its storage is the fp8 storage the window used as reference. Registered so discovery never has to guess this pairing. Re-triaged from `refuse:POOL_NOT_ADMITTED`: with the assume parser fixed, the program's own ranges admit the derived pool (range(%pool_arg, 16, 4194304) covers 4,194,304 at base.llm:20752), and the refusal that fires is the 1,024 B/plane region's max offset 408,223,235,072 against the declared arena 68,719,476,736 (bounds is checked before the pool, so this code wins whenever both fire).",
+      "storage_sha256": "5133094f7abd220a5daab1f4a352942af1086791ba7e51dea578b151e1fd173f"
+    },
+    {
+      "deck": {
+        "context": 196608,
+        "memory_bytes": 68719476736,
+        "rows": 4
+      },
+      "expect": "refuse:OUT_OF_BOUNDS",
+      "name": "apu-rebase-fp8",
+      "note": "registered 2026-12-07 by apu-rebase-20261206 half-two. stride_agreement PASSES (every region the program addresses is declared by the storage, 1,024/2,048 B per plane) - the fp8 conversion's own property. The refuse:OUT_OF_BOUNDS is inherited from the reference program's assumes: the paged readers admit layer 0..47 (plane 94) against a 16-plane declaration, max_offset 408,223,235,072 vs arena 68,719,476,736 (margin -339,503,758,336); the f16 reference pair refuses at 3,264,577,828,864 - exactly 8.0x the fp8 reach, the f16 stride ratio (records/gate-ref-pair.json) and the deployed fp8 program with this same storage is registered refuse under bf-4x196k. Records: tools/c2/apu-rebase-20261206/records/gate-fixed-pair.json (post-fix) and gate-prefix-pair.json (pre-fix f5a4b388, same verdict - the far-kernel intra-geometry fix does not move the reach). The gate is structurally blind to the intra-position constants (head stride x256, chunk x16, second load +128): the pre-fix program also passes stride_agreement; the halving check that does distinguish the two (pre-fix FAIL, post-fix pass, 50/50 arena accesses exactly 2:1) is tools/c2/apu-rebase-20261206/offset-half-check.py with records/offset-half-check.json and the control run records/offset-half-check-control.json.",
+      "program": "[project-home]/projects/loom-optimized/tools/c2/apu-rebase-20261206/out/llm.rebase-fp8.loom",
+      "program_sha256": "0f407ac57e1f41fe7c50f95cf305daf3cd024c64c32042fd4ced666346d567f7",
+      "storage": "[project-home]/projects/loom-optimized/tools/c2/apu-rebase-20261206/out/storage.rebase-fp8.loom",
+      "storage_note": "the rebase fp8 storage: kv region 1,024 B/plane x 16 planes (pool 4,194,304 at 64 GiB), draft region 2,048 B/plane x 2; byte-identical to the deployed fp8 storage the bf-4x196k entry names (5133094f...)",
+      "storage_sha256": "5133094f7abd220a5daab1f4a352942af1086791ba7e51dea578b151e1fd173f"
+    },
+    {
+      "deck": {
+        "context": 196608,
+        "memory_bytes": 68719476736,
+        "rows": 4
+      },
+      "expect": "refuse:STRIDE_MISMATCH",
+      "name": "apu-kv-fp4-unbuilt",
+      "note": "registered 2026-12-07 by apu-kv-fp4-20261207 (f4e2m1+e8m0 KV feasibility). The storage is the registered fp8 storage retyped to the SDK's f4e2m1 encoding - 512 B little_endian_nibbles payload + 32 B e8m0 scales (one per 32 elements) = 544 B per plane position, 8,704 B per page - written by work/gen_f4e2m1_storage.py, which pins the input sha 5133094f... and counts every substitution. Paired with the DEPLOYED program the verdict is the proposal's expected refusal: stride_agreement REFUSE 'program [1024, 2048] vs storage [544, 2048]' - the fp8 program addresses 1,024 B/plane and nothing in it can read a 544-byte plane, so the format is not the blocker, the addressing is. The conversion itself is the separate apu-kv-fp4-converted pair. Record: tools/c2/apu-kv-fp4-20261207/records/gate-fp8-program-vs-f4e2m1-storage.json.",
+      "program": "[project-home]/projects/inkling/tmp/reproduce/apu/llm.loom",
+      "program_sha256": "c8ab834bde52a74fa30ee90ec4d8853adad66c04d46d9f026081bb10e9e8d6e3",
+      "storage": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4-20261207/work/storage.f4e2m1.loom",
+      "storage_note": "the deployed fp8 storage (5133094f...) with the kv region retyped to f4e2m1+e8m0: kv_position_bytes 1024 -> 544, block_bytes 16384 -> 8704, header updated; the drafter region (2048 B/plane, block 32768) untouched",
+      "storage_sha256": "e1084ace7fe89454c9fa02136418872cf57315aed7e2142c79992938948757d5"
+    },
+    {
+      "deck": {
+        "context": 196608,
+        "memory_bytes": 68719476736,
+        "pools": {
+          "draft": 16777216,
+          "kv": 4194304
+        },
+        "rows": 4
+      },
+      "expect": "pass",
+      "name": "apu-kv-fp4-converted",
+      "note": "registered 2026-12-07 by apu-kv-fp4-20261207. work/patch_fp4_addr.py rewrites the per-position byte stride of the 1,024 B/plane (e4m3) region to 544 B/plane in the 14 definitions that fold it (g_kv_offset8 plus 13 callers), the site list read from records/kv-sites-apu-c8ab834b.json and the base sha re-verified before writing; the drafter region's 2,048 B/plane is untouched. Verdict pass: stride_agreement (544 B/plane, 2,048 B/plane) and bounds_and_pools (544 region arena 36,507,230,720 max offset 34,332,483,552 margin 2,174,738,464; 2,048 region margin 33,957,054,464). The pools must be stated as the f16-window-base entry states them: memory_bytes alone makes the gate derive a pool above the program's own assume ceiling - 7,895,160 from the 64 GiB fp8 deck, 4,194,305 from a 34 GiB one (544 x 16 x 4,194,304, the geometry's own byte count) - and the pair refuses POOL_NOT_ADMITTED: records/gate-f4e2m1-derived-pool.json. Stating the pool the program admits (4,194,304 = 2^22, the fp8 deck's own) gives records/gate-f4e2m1-fp8-deck-pool.json (pass). That refusal is AGENTS.md 4's `pool >= max_slot + 1` rule in the other direction: the assume is the contract and a storage that implies a pool above it is not servable, so the deck states the pool the program admits (4,194,304 = 2^22, the fp8 deck's own pool) rather than the padded one. THIS IS A GEOMETRY VERDICT ONLY: the file is a constant patch, not a build - it carries no e4m3->f4e2m1 quantizer, so it cannot be deployed (loom-optimized:docs/PATCHERS.md on what a patcher produces vs a regenerated program; the same failure class as AGENTS.md traps 42 and 46). No card contact, no deployment.",
+      "program": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4-20261207/work/llm.f4e2m1-kv.loom",
+      "program_sha256": "61f0f7b634393d6412564f7793b02f7070b3e136247126900525beae709623b3",
+      "storage": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4-20261207/work/storage.f4e2m1.loom",
+      "storage_sha256": "e1084ace7fe89454c9fa02136418872cf57315aed7e2142c79992938948757d5"
+    },
+    {
+      "deck": {
+        "context": 196608,
+        "memory_bytes": 68719476736,
+        "pools": {
+          "draft": 16777216,
+          "kv": 4194304
+        },
+        "rows": 4
+      },
+      "expect": "pass",
+      "name": "apu-kv-fp4b3-far2v",
+      "note": "registered 2026-12-09 by the gatep lane (fp4 pair registration + negative control). Checked against the APU 4x192K deck: rows 4 x context 196,608, memory_bytes 68,719,476,736, pools stated explicitly as kv=4,194,304 / draft=16,777,216 (the apu-kv-fp4-converted entry's rule: memory_bytes alone derives a pool above the program's own assume ceiling). Plane bytes: stride_agreement - the program's fp4 pair-record region addresses 1,104 B/position x 8 planes (K at +0, V at +528 inside the record) and the drafter region 2,048 B/position x 2, declared identically by the storage (%kv_position_bytes 1104, %plane_count 8, storage.f4e2m1-pair.loom:75-76). Page bytes: the storage's %block_bytes is 17,664 = 1,104 x 16 positions/page (:215), matching the program's page addressing. Pool bounds: bounds_and_pools - kv region arena 37,044,092,928 (= 1,104 x 8 x 4,194,304), max offset 32,630,655,183, margin 4,413,437,745; draft region arena 68,719,476,736, max offset 34,762,424,319, margin 33,957,052,417. Provenance: program = the far2v arm of apu-kv-fp4b3-20261209 (the two-view null control over the fp4b3 patched program; STATUS.md; L1 chain3 far2v arm); storage = generated from the registered fp8 storage 5133094f... by apu-kv-fp4b-patch-20261208/work/gen_f4e2m1_pair_storage.py (%kv_position_bytes 1,024->1,104, %plane_count 16->8, %block_bytes 16,384->17,664). GEOMETRY VERDICT ONLY: the program carries the patched addressing but no f4e2m1 quantizer/dequant (STATUS.md 'Next step'), so it is not deployable. The negative direction is registered as apu-kv-fp4b3-far2v-fp8-control; the f16 split direction is already registered as f16-arena-variant.",
+      "program": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4b3-20261209/work/out/llm.fp4b3-far2v.loom",
+      "program_sha256": "565b74dee4640d227a2b279c7b84ab27dde6261bc30d7517f8ec50194f451a85",
+      "storage": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4b-patch-20261208/work/storage.f4e2m1-pair.loom",
+      "storage_sha256": "697d1256462277e3168c04eb46e214070fe129d43b206b21f2b3b36bbfb899aa"
+    },
+    {
+      "deck": {
+        "context": 196608,
+        "memory_bytes": 68719476736,
+        "pools": {
+          "draft": 16777216,
+          "kv": 4194304
+        },
+        "rows": 4
+      },
+      "expect": "refuse:STRIDE_MISMATCH",
+      "name": "apu-kv-fp4b3-far2v-fp8-control",
+      "note": "negative control for apu-kv-fp4b3-far2v, registered 2026-12-09 by the gatep lane: the same program deliberately paired with the registered fp8 storage (storage.rebase-fp8.loom, 1,024 B/plane x 16 planes). The gate must refuse with STRIDE_MISMATCH program [1104, 2048] vs storage [1024, 2048]; a pass here would mean the gate is not comparing plane bytes. Registered so the control runs on every --pairs (hence every cpu-only-check) instead of living in a report. The other wrong-pairing directions are already on the record: the 2026-12-06 f16 layout split is f16-arena-variant (refuse:STRIDE_MISMATCH) and the deployed program c8ab834b against the f4e2m1 storage is apu-kv-fp4-unbuilt (refuse:STRIDE_MISMATCH). First entry sharing a program path with another entry; registry_entry_for_pair (arena-geometry-check.py, 2026-12-09) verifies pins against the (program, storage) pair, not the first program-path match.",
+      "program": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4b3-20261209/work/out/llm.fp4b3-far2v.loom",
+      "program_sha256": "565b74dee4640d227a2b279c7b84ab27dde6261bc30d7517f8ec50194f451a85",
+      "storage": "[project-home]/projects/loom-optimized/tools/c2/apu-rebase-20261206/out/storage.rebase-fp8.loom",
+      "storage_sha256": "5133094f7abd220a5daab1f4a352942af1086791ba7e51dea578b151e1fd173f"
+    },
+    {
+      "deck": {
+        "context": 196608,
+        "memory_bytes": 68719476736,
+        "pools": {
+          "draft": 16777216,
+          "kv": 4194304
+        },
+        "rows": 4
+      },
+      "expect": "refuse:STRIDE_MISMATCH",
+      "name": "apu-deployed-vs-fp4b3-pair-storage",
+      "note": "negative direction of the registered fp4 pair (2026-12-09 dispatch): the deployed APU program c8ab834b (fp8, 1,024 B/plane x 16 planes + 2,048 B/plane x 2 draft) against the fp4 pair storage (1,104 B/plane x 8). The gate must refuse with STRIDE_MISMATCH program [1024, 2048] vs storage [1104, 2048]; together with apu-kv-fp4b3-far2v (expect pass) these are the two the dispatch required to disagree - a gate that passed both is not checking plane bytes. The program is content-identical to apu-kv-fp4-unbuilt's (same sha256 c8ab834b, different path and different storage); registry_entry_for_pair resolves the pins per (program, storage). Not deployable either way: the fp4 storage serves a program that does not exist yet (no f4e2m1 quantizer/dequant lane has landed).",
+      "program": "[project-home]/projects/inkling/tmp/reproduce/apu/llm.loom",
+      "program_sha256": "c8ab834bde52a74fa30ee90ec4d8853adad66c04d46d9f026081bb10e9e8d6e3",
+      "storage": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4b-patch-20261208/work/storage.f4e2m1-pair.loom",
+      "storage_sha256": "697d1256462277e3168c04eb46e214070fe129d43b206b21f2b3b36bbfb899aa"
+    },
+    {
+      "deck": {
+        "context": 196608,
+        "memory_bytes": 68719476736,
+        "pools": {
+          "draft": 16777216,
+          "kv": 4194304
+        },
+        "rows": 4
+      },
+      "expect": "pass",
+      "name": "apu-kv-fp4b3-pair-assume-honest",
+      "note": "registered 2026-12-09 by the fp4-parameter-space lane (lean-kernel worktree [user-home]/wt/fpx). The contract-hardened pair program: apu-kv-fp4b3-pair's program with its two physical32 assumes narrowed from 134,217,727 to the arena's honest bound - @g_kv_offset8 (1,104 B pair record, kv region) 0..262,142 and @g_kv_offset (2,048 B draft plane) 0..1,048,575. The bounds are the top-basis refusal thresholds of the pre-patch sweep minus one (262,143 / 1,048,576; record records/sweep-pair-prepatch.json in tools/c2/apu-kv-fp4-parameter-space-20261209): the kv bound is 262,142 and not 262,143 because the e4m3 readers still move 1,024 B spans at record_base+528, overrunning the arena end by 447 B at slot=pool-1. Geometry identical to apu-kv-fp4b3-pair (stride [1104, 2048] vs storage [1104, 2048], bounds at the stated pools); post-patch sweep: 9/9 legal boxes, 0 refused points, box sup margins 16,689 B (kv) / 1 B (draft). Produced by lean-kernel:scripts/fp4-pair-assume-honest.py (selftest PASS, 5 negative controls). Decision: lean-kernel:decisions/2026-12-09-fp4-parameter-space.json. CPU-only lane: no card, no service, no deploy.",
+      "program": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4-parameter-space-20261209/out/llm.fp4b3-far2v.assume-honest.loom",
+      "program_sha256": "85b7313cf324b430f1276554eedacbc3cea342519c5364cf9d3404dbc2c141a4",
+      "storage": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4b-patch-20261208/work/storage.f4e2m1-pair.loom",
+      "storage_sha256": "697d1256462277e3168c04eb46e214070fe129d43b206b21f2b3b36bbfb899aa"
+    }
+  ],
+  "schema": "arena-pairs/1",
+  "search_roots": [
+    "[project-home]/projects/loom-optimized/tools/c2/apu-bf-deploy-20261205",
+    "[project-home]/projects/loom-optimized/tools/c2/apu-f16-arena-20261206",
+    "[project-home]/projects/loom-optimized/tools/c2/kvint8-storage-20261201",
+    "[project-home]/projects/inkling/work/kvint8v2",
+    "[project-home]/tmp/lark"
+  ],
+  "unavailable": [
+    {
+      "deck": {
+        "context": 196608,
+        "memory_bytes": 134217728,
+        "pools": {
+          "draft": 1024,
+          "kv": 4194304
+        },
+        "rows": 4
+      },
+      "deck_note": "deploy/deploy-fp8-4x192k-big.draft0.json (4 rows x 196,608 context, memory_bytes 134217728); the kv pool is 4194304 and the drafter's cache pool is 1024",
+      "expect": "refuse:POOL_NOT_ADMITTED",
+      "name": "bf-4x196k",
+      "program": "[project-home]/projects/loom-optimized/tools/c2/apu-bf-deploy-20261205/work/arm_bf.llm",
+      "program_sha256": "854354a3579fe00021a2f8e55f36a81beb0ecf627ff2b3471cab1588fd077360",
+      "reason": "registered storage no longer exists on the shared tree; program sha 511779a4381f69ef29de7975eeb1ea386966f44b5cd8860d309fd115e52a32b9 still verified in-session",
+      "storage": "[project-home]/projects/loom-optimized/tools/c2/apu-bf-deploy-20261205/work/arm_bf.storage.loom",
+      "storage_note": "the deployed fp8 storage (kv_position_bytes 1024, 16 planes, block_bytes 16384, 4x196,608 deck); an identical copy is filed as the f16 window's reference at tools/c2/apu-f16-arena-20261206/work/ref/storage.loom",
+      "storage_sha256": "5133094f7abd220a5daab1f4a352942af1086791ba7e51dea578b151e1fd173f"
+    }
+  ]
+}

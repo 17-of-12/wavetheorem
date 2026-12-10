@@ -1,3 +1,8 @@
+---
+status: normative
+owner: programme
+---
+
 # 04 — Decisions
 
 Short records of choices that are expensive to reverse. Each entry: the decision,
@@ -388,3 +393,208 @@ take to make the claim the *numerical* reading: an f16 model in the verifier
 Reader/certificate for the store body — out of scope under the current
 trust policy (ADR-014), and the f16 RMSnorm/RoPE body is not modelled in
 either package.
+
+## ADR-018 — Loom-target extension stops at the structural layer; the KV read side is the work
+
+**Context.** On 2026-12-07 ten reader constructs landed in `tmp/lark`
+(`index.scale`, `index.madd`, `index.min`, `index.max`, the z axis,
+`kernel.subgroup.id`, `kernel.subgroup.lane.id`, `vector.splatf`,
+`vector.splati`, `defarg:buffer`), three of them at zero Lean cost because
+the op is expressible in the existing `Index` algebra. The stated goal was
+to get the verifier's reader to accept the deployed kernels. Measured at
+the end of the day, the accepted set had not moved: 7 kernels / 56 launch
+sites of 248 / 9,093.
+
+**The measurement that decides it.** `loom-optimized:tools/c2/kv-path-gates-20261207`
+walks the union of the 9 `@g_kv_offset8` callers and the 13 kernels on the
+fp8 KV surface (the callers are a subset of the 13). The union is
+13 kernels / 168 sites over **62 distinct refused constructs**; per-kernel
+refusal stacks are 14-46 deep; **no construct unblocks any kernel alone**
+(0 of 62, computed per kernel, not summed). Every one of the 13 carries at
+least one construct that is impossible without an extension the tree does
+not have: `kernel.subgroup.reduce` (7), shuffle/vote/broadcast (6),
+`vector.mma`/fragments (3), `view-dtype:i64` (4), a loaded-value grid (1).
+Reachable count excluding those: **0 of 13**.
+
+The addresser itself was peeled in six steps (`work/probes/` P0-P6). The
+plane/slot arithmetic `(plane * pool + slot) * 1024` is entirely existing
+`Index` algebra: with the two loaded values replaced by constants the
+reader accepts the body (P6 ACCEPTED). The wall is one step earlier and it
+is by name: `Index` has no load constructor, and the reader refuses it —
+"v0 indices are structural ... and cannot carry a loaded or launched
+value".
+
+**Decision.** The objective "extend LARK so the reader accepts our deployed
+kernels" is **closed by measurement**, not by opinion. Cross-lane semantics
+bind 13 of 13 before the address path is reached, and the four extensions
+that would lift it (cross-lane, MMA/fragments, 64-bit views, loaded-value
+indices) together are a different verifier, not an extension of this one.
+Further reader acceptances are worth landing only when they are
+upstream-shaped and cheap — they are not worth landing as a route to these
+kernels.
+
+**What survives, and is the work.** `Lark.Indirect` covers the paged-KV
+addresser's **store** side, axiom-clean, and is the reason the f16 arena
+split could be refused by arithmetic before any card time. The **read**
+side has no statement-level development. That gap is where this programme's
+production failure lived: readers and writers disagreeing about row size,
+invisible to every static check. It also does not need a load in `Index` —
+an address function applied to a page table is statable as a function, and
+agreement between the reader's and the writer's is a theorem about two
+functions, not about a kernel body.
+
+**Bound.** Nothing here says the f16/store-side results are diminished:
+they are the narrow layer working as designed. It says the layer's scope is
+the two address functions and their agreement, and that spending reader
+budget on kernel acceptance is not how the layer grows.
+
+**Amendment 2, 2026-12-08 (architectural review; the impossibility clause is struck).**
+
+The clause "the four extensions would together be a different verifier, not an extension of this
+one" is **wrong as an architectural claim and is withdrawn**. It rested on insufficiency and cost,
+which is what the evidence showed; it asserted impossibility, which was never tested. A read-only
+architectural review (`master-architect`, the same day) found **no fundamental barrier**: values
+are abstract (`Ops (α : Type)`, `Model.lean:11-17`), offsets are unbounded `Nat`
+(`Location.offset:26`), registers are thread-indexed (`:118`) which is exactly what makes a
+cross-lane read statable — and `Lark.Collective` already states and proves one. The tree's own
+extension mechanism *is* a new pinned model (`Nonlinear`, `Collective`, `MFMA` are three), so a
+fourth is its normal mode, not its rupture.
+
+**The corrected coverage number.** The 62 "constructs" are **nine families**, and with
+`scalar.`/`vector.` twins normalised they cover **236 of 248 kernels — 8,817 of 9,093 launch sites,
+96.96 %** of the full construct stack. The residual is 12 kernels / 276 sites: atomics,
+`table.lookup`, `dot4i`/`dotf`, `global.load`, and the y/z workitem ids. **2.46 % was what the
+named four islands bought under the reader's per-construct clearance, not a ceiling on the
+architecture.** The review's own words: "well above 2.46 %, bounded below 100 %, exact number one
+census re-run away" — that re-run has now been made, and it is 96.96 %.
+
+**So what is actually out of reach.** Not acceptance. Acceptance is **~80-125 engineer-days** across
+six mechanisms, with **zero re-proof of landed theorems** (a new pinned model is additive; old
+certificates inline the old model text). What is out of reach is **behavioural verification**, and
+the reason is the certificate method, not the model: `DEFAULT_PROOFS` (`certificate.py:24-31`)
+discharges `race_free` and `segment_equivalence` by `rfl`+`decide` over a trace computed at
+`unitOps`. The first loaded-value index or input-dependent branch makes the trace input-dependent,
+`decide` stops closing the goal, and every kernel then needs a hand-built symbolic development at
+the tree's own per-kernel scale — **60-100 modules each**, which for the 13-kernel KV union is
+800-1,300 modules, roughly 1.2-2x the entire existing 597-development tree, i.e. multiple
+person-years.
+
+**Decision, restated honestly.** The programme's verification ambition is shelved for resource
+reasons, not impossibility: accepting the kernels is affordable and provably sound where the
+desugars are structural, and verifying what they compute is not affordable with this fleet. What
+stays live is the layer that maps to our actual failures — the ADR-019 claim obligation, the arena
+gate, the parameter sweep, and the chain harnesses — because those cover the read/write-agreement
+class for every position and plane without accepting a single kernel.
+
+**Live defect this review exposed.** `Model.lean:66-68` has `Index.min`/`max`; `Nonlinear.lean:63-73`
+does not, and `certificate.py:94-104` switches to Nonlinear on any `un`/`div` node. A translation
+carrying both `index.min` and `scalar.expf` therefore selects a model that lacks the constructor it
+then emits. The forks have already drifted; nothing syncs them. This is why any funded route must
+be **one** unified pinned model, not a fourth fork.
+
+**Amendment, 2026-12-08 (same day, after two lanes priced and swept the space).**
+
+`docs/55-ISLAND-COSTS.md` prices the four islands and puts a number on the decision
+above: a verifier with all four fully landed binds **20 of 248 kernels / 224 of 9,093
+sites — 2.46 %**. Cross-lane is the only island that moves the total alone (7 -> 13
+kernels, 0.62 -> 1.06 %), MMA is already modelled (1,082 lines, 72 theorems, wave-64
+and unreferenced), i64 is a one-line dtype row that hands the work to the loaded-value
+island, and loaded-value costs the most for one kernel. That does not weaken ADR-018;
+it strengthens it: the route is not merely unattainable with this fleet, it is not
+worth having if it were attained.
+
+`docs/54-PARAMETER-SPACE.md` is the substitute, and it is what "test the full range of
+kernel parameters" actually means here: the program's own legal space — 7,311 points
+over 893 `index.assume` subjects and 248 launch shapes — decided whole rather than
+sampled, in 1.8 s, with 1,459 legal and 36 contract disagreements. The informative one
+is that the program's `physical32` assume admits up to 2^27-1 while the 68.7 GB arena
+refuses anything at or above 3,932,160: the APU (product target) is safe at 12,288, but the contract
+over-promises by ~34x with no diagnostic.
+
+**Also load-bearing for this ADR:** the arena gate this decision leans on was
+miscalibrated until 2026-12-08 (commit `59f5d05`) — `type_bytes` matched one `Nx`
+prefix, so `8x128xf16` (3,479 occurrences) and every `f8E4M3` KV view measured at
+1 byte. The seven registered verdicts did not change, because they turn on stride
+arithmetic; what was wrong was the offset arithmetic under them. A gate whose width
+table silently falls back is the same defect class as a gate whose parsing silently
+fails (ADR-021), and it went unnoticed through two weeks of use.
+
+**Measured cost of the day, for the next estimate.** Ten constructs:
+three `Index` constructors' worth of model change (one pair, ~0.3 %
+elaboration), four reader-only desugars (zero Lean), one reader arm pair
+(the subgroup ids), one def-argument rule, and one format certificate
+(`Lark.NumericFormats`, e2m1->e4m3fn exact over all 16 codes). Acceptance
+of the target kernels: 0.
+
+
+## ADR-019 — The read-side KV agreement is a claim obligation: a verifier-tree claim, bound by a per-claim proof override
+
+**Decision (2026-12-08).** `Lark.KvReadAgree.kv_agree_iff` (the writer's and the
+reader's address functions over a page table agree at every `(plane, position)`
+**iff** the two row-byte constants are equal, with a constructive mismatch
+witness, `writerAddr_eq_store_base` tying the writer's form to `Lark.Indirect`'s
+store form, and the deployed-constant instances) is bound as a **claim** in
+`kernels/kvstore-paged-f16/certificates/manifest.json` and its live twin
+(`kv_read_agreement`, `proved_symbolic`), not as its own package and not as a
+landed module with a smoke test. The claim carries a per-claim `proof` override
+(`schemas/kernel-package.schema.json:208-214`, `tree` fixed to the constant
+`lark-verifier`) naming the theorem's home: the pinned verifier tree, module
+`Lark.KvReadAgree`, source pinned by sha256. The substance is checked by
+`scripts/kvread-agree-check.py` (gate section `kvread-agree`): pin, declaration,
+module build + elaboration, axiom bar (`propext` / `Quot.sound` — the module's
+standard set), and the claim's scope strings against the module's own `## Scope`
+section. The challenge comparator routes the claim out of the main-tree twin set
+after validating shape, pin and declaration. Negative controls and a `--selftest`
+ship with the checker: pin drift, undeclared theorem, scope overreach, dropped
+exclusion, axiom breach, malformed override — each must fire with its named code.
+
+**Why this shape, and not (b) its own package or a bare (c).** The precedent is
+ADR-017 (`docs/04-DECISIONS.md:345`): `numerical_bitwise`/`f16Store_bytes` was
+bound as a manifest claim with a `scope` field that says which reading it is, an
+axiom audit against the module's standard set, and the comparator as the
+statement check — the shape ADR-016 made mandatory. This claim follows that
+shape exactly. It differs in one respect, and the difference is the decision:
+the theorem's home is the **pinned verifier tree** (Lean 4.19, its own
+toolchain, `tmp/lark`/`third_party/lark`), so the package's `Challenge.lean`
+twin cannot span the two toolchains (ADR-016's comparator elaborates both sides
+in the package's own context). A per-claim `proof` override is the minimal
+schema addition that keeps the claim inside the package's claim list — where the
+scope checker, the manifest validator and the gate already look — while the
+verifier-tree legs live in a dedicated checker. A separate package (option b)
+was refused: a package carries a `kernel_id`, a contract and a launch spec
+(docs/14), and the read-side agreement is a lemma about two address functions —
+launch-independent Nat arithmetic with no kernel identity to bind. Attaching the
+obligation to the *existing* claims (option c alone) was refused too: the
+theorem is a new statement, and a claim's theorem name is checked against the
+package's proof context; overloading `f16Store_bytes`'s claim would hide the
+read side inside the write side's record.
+
+**What the gate can and cannot police (ADR-017's caveat, carried over).** The
+checker verifies the pin, the declaration, the build, the axiom bar and that the
+claim's scope strings are grounded by the module's own `## Scope` section (a
+token the note claims as covered must appear in the module's `Covered:`
+paragraph; a token the note claims as excluded must appear in its `NOT covered:`
+paragraph and must not appear before the marker). It cannot check that the
+theorem is *about* address agreement rather than something else with the same
+name — that control is the module's docstring, the challenge comparator's
+statement-as-data discipline where a twin exists, and the scope strings. The
+claim's scope says exactly what it covers (two address functions over an
+abstract page table, parametrically and at the deployed constants) and what it
+does **not**: the e4m3/fp8 decode and every value-level claim, the kernel bodies
+and their `index.assume` ranges, the page-table contents and the host invariant,
+cross-lane anything, the i32/offset widths, the storage declaration's geometry
+and the arena billing. The recorded invocation fixtures
+(`fixtures/invocations/kvstore-paged-f16.kvread-agree.json` → COVERED,
+`.e4m3.json` → NOT_COVERED on `dtypes`) are the evidence the exclusions bite.
+
+**Bound.** The theorem is `proved_symbolic` at the scope above, artifact hash
+`104fc2beb9a26979...` (module `Lark/KvReadAgree.lean`, sha256 pinned in both
+manifests). What remains unproved and is not weakened into coverage: the
+agreement does not extend to the deployed kernels' bodies (ADR-018: the reader
+accepts neither; the load constructor does not exist in `Index`), and the
+(1024,2048) split's refutation is the mismatch witness instantiated, not a
+statement about the storage declaration. ADR-020/021 are cited by existing
+code (`scripts/patch-drift.py:39`, this section's anti-vacuity rule) but were
+never written into this file; the rule they carry — a gate that cannot fail is
+not a gate — is exercised here by the checker's `--selftest` controls and by
+`tests/test_kvread_agree.py`.

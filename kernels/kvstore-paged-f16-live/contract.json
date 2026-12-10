@@ -1,64 +1,66 @@
 {
-  "schema_version": 1,
-  "contract_id": "kvstore-paged-f16-live.wp066",
-  "kernel": {
-    "symbol": "g_dsp_kv_store_paged",
-    "target": "gfx1201",
-    "code_object_sha256": "e3c86d3e9619c5622a489ae118f9afa4f9a4c6402aa42e5295f33a6046189fa7",
-    "source_revision": "13762314b8c0693dc5ee09068a180e6a808c9515a5972096dc2211fccfeaa3e6",
-    "wave_size": 32,
-    "notes": "Address arithmetic of the inlined @g_kv_offset and @g_kv_offset8 helpers in the live production program 13762314... (source lines 10-62 and entry lines 40601-40728). The helper/entry slice is byte-identical to the 9bcdfe18... package, and loom-compile 0.3.0 produces the same code object e3c86d3e... from this program and target. The FP RMSnorm/RoPE/f16 store body is out of scope."
-  },
-  "support_domain": {
-    "shapes": [
-      {
-        "name": "paged_kv_f16",
-        "constraints": {
-          "page_positions": 16,
-          "position_bytes": 2048,
-          "planes": 2,
-          "pool_min": 16,
-          "pool_max": 2147483584,
-          "position_max": 1048575,
-          "blocks": "ceil((context + 15) / 16)"
-        }
-      },
-      {
-        "name": "paged_kv_f16_b1024",
-        "constraints": {
-          "page_positions": 16,
-          "position_bytes": 1024,
-          "planes": 2,
-          "pool_min": 16,
-          "pool_max": 2147483584,
-          "position_max": 1048575,
-          "blocks": "ceil((context + 15) / 16)"
-        }
-      }
-    ],
-    "excluded": [
-      "floating-point arithmetic: RMSnorm, RoPE rotation, f16 truncation",
-      "kernel.subgroup.reduce and the scf.if liveness gate",
-      "the stores themselves and any race or ordering claim",
-      "EXEC masks, wave size and LDS semantics",
-      "host allocation sizes for origins and arena",
-      "i32/offset wraparound (the model is unbounded Nat)",
-      "the live gfx12 program has only the 2048-byte helper; the B=1024 path is fp8kv-only"
-    ]
-  },
-  "obligations": [
-    "address_equivalence",
-    "bounds_in_allocation",
-    "byte_range_valid"
+ "schema_version": 1,
+ "contract_id": "kvstore-paged-f16-live.wp066",
+ "kernel": {
+  "symbol": "g_dsp_kv_store_paged",
+  "target": "gfx1201",
+  "code_object_sha256": "e3c86d3e9619c5622a489ae118f9afa4f9a4c6402aa42e5295f33a6046189fa7",
+  "source_revision": "13762314b8c0693dc5ee09068a180e6a808c9515a5972096dc2211fccfeaa3e6",
+  "wave_size": 32,
+  "notes": "Address arithmetic of the inlined @g_kv_offset and @g_kv_offset8 helpers in the live production program 13762314... (source lines 10-62 and entry lines 40601-40728). The helper/entry slice is byte-identical to the 9bcdfe18... package, and loom-compile 0.3.0 produces the same code object e3c86d3e... from this program and target. The FP RMSnorm/RoPE/f16 store body is out of scope."
+ },
+ "support_domain": {
+  "shapes": [
+   {
+    "name": "paged_kv_f16",
+    "constraints": {
+     "page_positions": 16,
+     "position_bytes": 2048,
+     "planes": 2,
+     "pool_min": 16,
+     "pool_max": 2147483584,
+     "position_max": 1048575,
+     "blocks": "ceil((context + 15) / 16)",
+     "fp8": true
+    }
+   },
+   {
+    "name": "paged_kv_f16_b1024",
+    "constraints": {
+     "page_positions": 16,
+     "position_bytes": 1024,
+     "planes": 2,
+     "pool_min": 16,
+     "pool_max": 2147483584,
+     "position_max": 1048575,
+     "blocks": "ceil((context + 15) / 16)",
+     "fp8": true
+    }
+   }
   ],
-  "numerical_contract": {
-    "kind": "exact_integer",
-    "notes": "Address arithmetic only: no numerical claim, no floating-point claim."
-  },
-  "allocation": {
-    "expression": "plane * pool + table[position / 16] * 16 + position % 16",
-    "element_size_bytes": 2048,
-    "max_end_bytes": "planes * pool * 2048",
-    "source": "g_kv_offset lines 10-35 and g_kv_offset8 lines 37-62 of 9bcdfe18..."
-  }
+  "excluded": [
+   "floating-point arithmetic: RMSnorm, RoPE rotation, f16 truncation",
+   "kernel.subgroup.reduce and the scf.if liveness gate",
+   "the stores themselves and any race or ordering claim",
+   "EXEC masks, wave size and LDS semantics",
+   "host allocation sizes for origins and arena",
+   "i32/offset wraparound (the model is unbounded Nat)",
+   "the live gfx12 program has only the 2048-byte helper; the B=1024 path is fp8kv-only"
+  ]
+ },
+ "obligations": [
+  "address_equivalence",
+  "bounds_in_allocation",
+  "byte_range_valid"
+ ],
+ "numerical_contract": {
+  "kind": "exact_integer",
+  "notes": "Address arithmetic only: no numerical claim, no floating-point claim."
+ },
+ "allocation": {
+  "expression": "plane * pool + table[position / 16] * 16 + position % 16",
+  "element_size_bytes": 2048,
+  "max_end_bytes": "planes * pool * 2048",
+  "source": "g_kv_offset lines 10-35 and g_kv_offset8 lines 37-62 of 9bcdfe18..."
+ }
 }

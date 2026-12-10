@@ -1,3 +1,8 @@
+---
+status: reference
+owner: proofs
+---
+
 # 15 — Kernel queue: what is actually live, and what proving it would take
 
 Read 2026-11-24 from the Inkling working tree (`[project-home]/projects/inkling/`) and the R9700 host.

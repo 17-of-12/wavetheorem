@@ -1,3 +1,8 @@
+---
+status: reference
+owner: engine
+---
+
 # 25 — Kernel techniques from external projects, and which to adopt on gfx1201
 
 Survey of 14 external kernel projects, 2026-11-27. Pinned shallow clones under

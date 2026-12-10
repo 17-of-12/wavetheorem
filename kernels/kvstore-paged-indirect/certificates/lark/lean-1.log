@@ -39,6 +39,8 @@
 'LarkIndexEval.activeThreads_nodup' depends on axioms: [propext, Classical.choice, Quot.sound]
 'LarkIndexEval.activeThreads_slotOffset_inj' depends on axioms: [propext, Quot.sound]
 'LarkIndexEval.slotCopy_exactly_once' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Lark.Index.min' does not depend on any axioms
+'Lark.Index.max' does not depend on any axioms
 'LarkZeroState.zeroAddr_eval' depends on axioms: [propext, Quot.sound]
 'LarkZeroState.zeroOffset_inj' depends on axioms: [propext, Quot.sound]
 'LarkZeroState.zeroAddr_inj' depends on axioms: [propext, Quot.sound]

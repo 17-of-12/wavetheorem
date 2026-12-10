@@ -1,3 +1,9 @@
+---
+status: superseded
+owner: engine
+superseded_by: docs/46-PROGRAMME-DIRECTION.md
+---
+
 # Engine-investigation handoff — start here
 
 **[Deployment-state note, added 2026-11-28:]** the "Deployed program" below

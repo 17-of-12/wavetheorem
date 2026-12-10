@@ -7,25 +7,25 @@
     {
       "id": "r.readme",
       "path": "README.md",
-      "sha256": "15a1c16190a100cc96e000c1b14a01f948d684a6a8fd80adb9d9155c50da8f70",
+      "sha256": "a910cd0121640c4d39f4831c281e82ae4897751ef27ff3ca78e015dd094eb9f6",
       "how": "sha256 of README.md as committed in this tree"
     },
     {
       "id": "r.theorems",
       "path": "THEOREMS.md",
-      "sha256": "f1bb60d11281bad675928bce5edc65bf32f0c049202434e7647eb4af14c76475",
+      "sha256": "eff4f8e844180cca5b1fdd4b6f937286d4da4f05a87777002011d7035b34253c",
       "how": "sha256 of THEOREMS.md as committed in this tree"
     },
     {
       "id": "r.audit",
       "path": "WaveTheorem/Checks/AxiomAudit.lean",
-      "sha256": "d6cc8f58344a9d3eee3bc55a765f2c25b74c86347b99d0b925dc153bb20b76bb",
+      "sha256": "c486d42fb64a895a49e0a819480e0388db053a4c8355c01c29acb1cdf472f7c2",
       "how": "sha256 of WaveTheorem/Checks/AxiomAudit.lean as committed in this tree"
     },
     {
       "id": "r.backlog",
       "path": "docs/03-BACKLOG.md",
-      "sha256": "09a5736c3d9c3957a3c1a47e52d6ed86957792098e74944fd1d45688abb46fd6",
+      "sha256": "0e9227a2e5903f921ffb614fa901ed3800af0abf58dc29ba7589c9a013341733",
       "how": "sha256 of docs/03-BACKLOG.md as committed in this tree"
     },
     {
@@ -43,7 +43,7 @@
     {
       "id": "r.roadmap",
       "path": "docs/13-ROADMAP.md",
-      "sha256": "4295ee0f7d562e5cdd07a39884caeea9dad6939fc063038f891e053dcb660093",
+      "sha256": "3d3aa4018798346ddd78c81d3ed7d39b4d29de13c77cadd9f73b44719ba9da46",
       "how": "sha256 of docs/13-ROADMAP.md as committed in this tree"
     },
     {
@@ -73,49 +73,49 @@
     {
       "id": "r.kernels._template",
       "path": "kernels/_template/certificates/manifest.json",
-      "sha256": "7783b0af1e1368c3bf14739e01d497dca2096ad23341857505a63cdad8295891",
+      "sha256": "b31a5a3634c7449f4439e4516427d9e7ea33f1f4a15c7c2cd3a520565e743786",
       "how": "sha256 of kernels/_template/certificates/manifest.json as committed in this tree"
     },
     {
       "id": "r.kernels.g_dsp_zero_state",
       "path": "kernels/g_dsp_zero_state/certificates/manifest.json",
-      "sha256": "68fa69cbcd58187b2a63f03d45b7590ea2d5612562359834317f86eb327ffc8b",
+      "sha256": "726d8df30d61c1e7dcef7e22a794382adeb3330b6e251c1fa3a237f74121a397",
       "how": "sha256 of kernels/g_dsp_zero_state/certificates/manifest.json as committed in this tree"
     },
     {
       "id": "r.kernels.kvstore-paged-f16",
       "path": "kernels/kvstore-paged-f16/certificates/manifest.json",
-      "sha256": "1b6b74e74649133eaf4eb1ab2a020d309720cef9edf9214416552d55f27103cf",
+      "sha256": "94c3db0ae69a95748ebfb50a545beec3730795c4376be8e25be2237d8e75fcb8",
       "how": "sha256 of kernels/kvstore-paged-f16/certificates/manifest.json as committed in this tree"
     },
     {
       "id": "r.kernels.kvstore-paged-f16-live",
       "path": "kernels/kvstore-paged-f16-live/certificates/manifest.json",
-      "sha256": "85eddc3d001ada4194d08852e6c30a3ad1c94a63352877aa23d2f78e1a833497",
+      "sha256": "d266553c96c13f709ebb279690c155dd927bd0aa1da227ef0058f1dbf6e81a7a",
       "how": "sha256 of kernels/kvstore-paged-f16-live/certificates/manifest.json as committed in this tree"
     },
     {
       "id": "r.kernels.kvstore-paged-indirect",
       "path": "kernels/kvstore-paged-indirect/certificates/manifest.json",
-      "sha256": "497da143e1d0584576e7b7dd3dbf39b0529482a9e9ef7b91dc8f8ad41097009b",
+      "sha256": "81fd93e7fe936b278b24bc351a761c1d1475c5498c5cfd06eb42ab0d50193538",
       "how": "sha256 of kernels/kvstore-paged-indirect/certificates/manifest.json as committed in this tree"
     },
     {
       "id": "r.kernels.q3-flash2-ts2-rdna4",
       "path": "kernels/q3-flash2-ts2-rdna4/certificates/manifest.json",
-      "sha256": "df9171cd20464708894195d5f9694aa42d6a7d88083fd997e3877c6beb488090",
+      "sha256": "31ed784fd939a48e4e6acca809b6aae52d218514ba911ef5d4b4ca961cf6cecf",
       "how": "sha256 of kernels/q3-flash2-ts2-rdna4/certificates/manifest.json as committed in this tree"
     },
     {
       "id": "r.kernels.slot-copy-reduced",
       "path": "kernels/slot-copy-reduced/certificates/manifest.json",
-      "sha256": "84fc89e394302d8fdf375fde2193178b1dcc5a65071f66b2041329855b4c1a52",
+      "sha256": "b0c585e20401514abb9154cf04d299f914a3d12d1da1339a1c50df806f331bbb",
       "how": "sha256 of kernels/slot-copy-reduced/certificates/manifest.json as committed in this tree"
     },
     {
       "id": "r.kernels.strata-r9700",
       "path": "kernels/strata-r9700/certificates/manifest.json",
-      "sha256": "e4b7835064b035307ae70deec8123cd16fcd4b8a30d20dcfe6adcabdab6306e7",
+      "sha256": "43eafcff44d4a5aed9820c7492052dbc5bb18dc301e2f099eff663831cea9e4f",
       "how": "sha256 of kernels/strata-r9700/certificates/manifest.json as committed in this tree"
     }
   ]

@@ -1,3 +1,8 @@
+---
+status: reference
+owner: engine
+---
+
 # 27 — R9700 kernel sources on this box, and the proof artifacts they feed
 
 Written 2026-11-27 by the engine lane. Companion to `docs/24` (what other

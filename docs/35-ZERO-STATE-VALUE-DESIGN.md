@@ -1,3 +1,8 @@
+---
+status: reference
+owner: proofs
+---
+
 # Zero-state value half — the proof structure, worked out
 
 The structural half of `kernels/g_dsp_zero_state` is done (bounds, coverage, race freedom; certificate 18.6 s, axioms

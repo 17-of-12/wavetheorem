@@ -1,0 +1,52 @@
+{
+  "kernel_id": "g_dsp_zero_state",
+  "source": "[gpu-host]:/opt/loom/Inkling-2-Mini-fp8kv/program/llm.loom (llm.loom listing; the kernel's launch is parametric: index.assume ... range(%blocks_arg, 1, 1024). Recorded in inkling CERTIFICATION.md, 'Scope, which is the remaining gap')",
+  "target": "gfx1201",
+  "scope": {
+    "grid": {
+      "known": true,
+      "min": 1,
+      "max": 1024,
+      "parametric": true
+    },
+    "block": {
+      "known": true,
+      "min": 256,
+      "max": 256,
+      "parametric": false
+    },
+    "warp": {
+      "known": true,
+      "min": 32,
+      "max": 32,
+      "parametric": false
+    },
+    "dtypes": {
+      "known": true,
+      "values": [
+        "float32"
+      ]
+    },
+    "aliasing": {
+      "known": true,
+      "values": [
+        "none"
+      ]
+    },
+    "in_place": {
+      "known": true,
+      "values": [
+        false
+      ]
+    },
+    "parametric": [
+      {
+        "name": "blocks",
+        "axis": "grid",
+        "min": 1,
+        "max": 1024
+      }
+    ],
+    "note": "the deployed invocation, as read off the deployed listing rather than from task.json: one workgroup per value of %blocks over the declared range 1..1024."
+  }
+}

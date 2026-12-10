@@ -1,3 +1,8 @@
+---
+status: reference
+owner: proofs
+---
+
 # 28 — Mathlib scratchpad: measured, and the rule
 
 Status: tested 2026-11-27. **Not part of the trusted build.**

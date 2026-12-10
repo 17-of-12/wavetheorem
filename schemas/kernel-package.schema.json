@@ -111,7 +111,7 @@
       ]
     },
     "binding": {
-      "description": "How the kernel source is bound to the claims. Absent or kind=reader: the pinned Reader must translate the kernel (docs/09). kind=source-extraction: the kernel is a byte-exact slice of a named program, digest-bound by program_sha256 + line_ranges + slice_sha256, with contract kernel.source_revision equal to the program hash and the program not byte-identical to the slice; the Reader is not run and the transcription into the Lean model is review-trusted (docs/14 section 1b). An asserted claim (proved_*, tested, refuted) must name a declaration in the byte-identical proof file and its property must be in the address/layout allowlist (address_equivalence, bounds_in_allocation, byte_range_valid, no_address_wrap, and numerical_bitwise in its byte-level reading per ADR-017: the store's bytes are the load's bytes with the element type opaque - a value-preservation reading of numerical_bitwise still needs a Reader/certificate); every other machine obligation needs a Reader/certificate.",
+      "description": "How the kernel source is bound to the claims. Absent or kind=reader: the pinned Reader must translate the kernel (docs/09). kind=source-extraction: the kernel is a byte-exact slice of a named program, digest-bound by program_sha256 + line_ranges + slice_sha256, with contract kernel.source_revision equal to the program hash and the program not byte-identical to the slice; the Reader is not run and the transcription into the Lean model is review-trusted (docs/14 section 1b). An asserted claim (proved_*, tested, refuted) must name a declaration in the byte-identical proof file and its property must be in the address/layout allowlist (address_equivalence, bounds_in_allocation, byte_range_valid, no_address_wrap, the stride-agreement records stride_agreement / stride_agreement_deployed_pair / stride_agreement_split_refuted_f16_arena (added 2026-12-07, docs/14 rule 5), and numerical_bitwise in its byte-level reading per ADR-017: the store's bytes are the load's bytes with the element type opaque - a value-preservation reading of numerical_bitwise still needs a Reader/certificate); every other machine obligation needs a Reader/certificate.",
       "type": "object",
       "additionalProperties": false,
       "required": ["kind"],
@@ -194,14 +194,28 @@
           "minLength": 1
         },
         "scope": {
-          "description": "Exactly what the claim covers (shape, geometry, specialization). A blanket scope like 'all shapes' is a lie: proved_concrete means a finite case, never all shapes.",
-          "type": "string",
-          "minLength": 1
+          "description": "Exactly what the claim covers (shape, geometry, specialization). A blanket scope like 'all shapes' is a lie: proved_concrete means a finite case, never all shapes. Two accepted forms (docs/41): the structured scope object (schemas/claim-scope.schema.json - grid/block/warp/dtypes/aliasing/in_place/parametric, machine-checkable against an invocation record by scripts/check-claim-scope.py, with the human sentence kept in scope.note) and the legacy free-text string kept for packages not yet migrated. This schema deliberately accepts any object here rather than duplicating the scope definition in a second file: the strict structural rules live in schemas/claim-scope.schema.json and scripts/check-claim-scope.py --check-schemas validates every manifest's scopes against them (that is the gate section, and it is stricter than the string form ever was).",
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "object" }
+          ]
         },
         "theorem": {
           "description": "The Lean declaration that carries this claim (declaration name, optionally namespace-qualified). Required by intake for an asserted claim under a source-extraction binding; the name must occur in the byte-identical proof file.",
           "type": "string",
           "minLength": 1
+        },
+        "proof": {
+          "description": "Optional per-claim proof-context override for a claim whose theorem does NOT live in the package's binding proof module (ADR-019). The source-extraction binding requires a main-tree WaveTheorem. module (python/wavetheorem/challenge.py _package_context), so a package cannot name a verifier-tree theorem through it; this override is the minimal extension. 'tree' names the pinned verifier checkout the theorem lives in, 'module' the Lean module (also the lake target), 'source' the module's source path relative to that checkout's root, and 'sha256' the pin on its bytes. The challenge comparator (docs/32) validates the override's shape and the pin, and routes the claim out of the main-tree twin set -- a Challenge.lean imports its package's proved module and cannot elaborate in two trees/toolchains at once; the substance checks (declaration, elaboration, the module's axiom bar, and the claim's scope strings against the module's own ## Scope section) are carried by scripts/kvread-agree-check.py, gate section kvread-agree, with negative controls in its --selftest. A malformed override is a named failure, never a silent exclusion; a claim without this override binds its theorem through the package binding as usual.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tree", "module", "source", "sha256"],
+          "properties": {
+            "tree": { "const": "lark-verifier" },
+            "module": { "type": "string", "minLength": 1 },
+            "source": { "type": "string", "minLength": 1 },
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          }
         },
         "status": {
           "enum": [

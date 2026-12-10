@@ -1,3 +1,8 @@
+---
+status: normative
+owner: engine
+---
+
 # 23 — Equivalence metrics: kernel oracle, KL, perplexity
 
 Written 2026-11-26. Answers "should we measure perplexity?" and fixes where each level sits in the promotion
@@ -65,6 +70,49 @@ Before any candidate is judged, measure the floor:
 
 Record the numbers per candidate in the same place as the timing evidence, and state which control the threshold
 came from. "KL < 0.001 because it sounds small" is not a threshold.
+
+## Measured floor (2): free-running greedy token identity on the APU, 2026-12-03
+
+The A-vs-A rule above applies to free-running generations too, and on [strix-host]
+(192.168.6.143, `loom-serve-apu.service`, model `inkling-apu-pool64`, Inkling-attnv2 program)
+it bites at real size: greedy (temperature 0, max_tokens 256, sequential, distinct
+`X-Loom-Session`) is **not bit-reproducible once the context crosses the split-span
+boundary**. Measured 2026-12-03 while investigating the `apu-spanl1-lds-l2-20261203` L2 window
+(pi-dispatch investigation `46e5626b-4924-44f2-bad9-d4cf45c9d349`):
+
+| context (tokens) | replicates | pairwise result |
+|---|---|---|
+| 1,996 (L2 window) | A-vs-A + 3 fresh | all bit-identical |
+| 4,991 | 3 (1 fresh + 2 cached=4,096) | all bit-identical, incl. fresh vs cached |
+| 8,183 | 3 (1 fresh + 2 cached=4,096) | all 3 pairs diverge, reasoning chars 243-246 |
+| 15,990 | 3 (1 fresh + 2 cached=12,288) | all 3 pairs diverge, chars 126-247 |
+| 31,996 | 5 steady-state, all cached=28,672 | 9/10 pairs diverge, chars 126-367 |
+| 179,996 (window diagnostic) | fresh vs cached=176,128 | byte-identical (one no-flip case; the same window's 180k A-vs-A control *does* diverge @ char 126) |
+
+Boundary: clean at 4,991 (4,991+256 decode still under 8,192), dirty at 8,183 (8,183+256
+past 8,192) → the split-span attention path activates somewhere in context (5,247, 8,439],
+which lands on 2x the 4,096 prefill chunk; the span constant is inside the compiled
+program, so the kernel team should confirm the exact value. Decode growth counts. Mechanism: per-run non-deterministic
+cross-span combination in the span-split attention kernel — the L1 oracle passes because
+the Rocjitsu emulator executes the kernel in a fixed order.
+
+Refuted along the way: fp8-on-store of the prefix pool (180k fresh vs cached byte-
+identical; two cache-hit requests with identical stored KV diverge — the perturbation is
+in the compute, not the store) and elastic-pool compaction between requests (reproduced
+on an idle box with the pool guard not trimming and cached= stable across consecutive
+requests).
+
+Consequences for gating:
+
+- Token identity of free-running generations is a valid instrument on this service only
+  while prompt + max_tokens stays strictly below 8,192 tokens. Above that, run an A-vs-A
+  control at the same depth first; if the control diverges, the depth's verdict is
+  UNINTERPRETABLE (the pre-registered rule of the `apu-spanl1-lds-l2-20261203` window).
+- Only the early reasoning channel ever flips (first near-tie argmax flip, chars ~126-568);
+  the content channel stayed byte-identical on all 21 rows of the L2 table. A content
+  match is stability, not a measurement — do not read it as a pass.
+- For >= 8,192 context the L2 rung is the KL capture-patch route of this doc. L1 is
+  unaffected (deterministic on the emulator).
 
 ## Promotion rule (proposed, applied from the next batch)
 

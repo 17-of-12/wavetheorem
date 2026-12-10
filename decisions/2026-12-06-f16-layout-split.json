@@ -1,0 +1,48 @@
+{
+ "schema_version": 1,
+ "decision_id": "2026-12-06-f16-layout-split",
+ "date": "2026-12-06",
+ "question": "Is the 2026-12-06 f16 arena variant's KV layout split - the two attention readers converted to 2,048 B/plane while all @g_kv_offset8 writers still write at fp8's 1,024 B/plane - reader-writer coherent over the deployed region (16 planes, pool 4,194,304)?",
+ "config": {
+  "rows": 4,
+  "context": 196608,
+  "memory_bytes": 68719476736
+ },
+ "artifacts": [
+  {
+   "path": "[project-home]/projects/loom-optimized/tools/c2/apu-f16-arena-20261206/work/ours_f16.llm",
+   "sha256": "8b470204886afd5f8513fb21015372a161f8d88427897eb696bd5b2ea27fb39b"
+  },
+  {
+   "path": "[project-home]/projects/loom-optimized/tools/c2/apu-rebase-20261206/out/llm.rebase-fp8.honest.loom",
+   "sha256": "c8ab834bde52a74fa30ee90ec4d8853adad66c04d46d9f026081bb10e9e8d6e3"
+  }
+ ],
+ "contract_id": "kvstore-paged-f16.wp062",
+ "shape": {
+  "grid": null,
+  "block": null,
+  "warp": null,
+  "note": "Launch-independent Nat arithmetic: the refutation is a statement about stride constants over a region, not about a launch. The manifest claim this record mirrors (stride_agreement_split_refuted_f16_arena) states no launch geometry either, for the same reason: it is a program-level layout property."
+ },
+ "checked_values": {
+  "position_bytes_writer": 1024,
+  "position_bytes_reader": 2048,
+  "planes": 16,
+  "pool": 4194304
+ },
+ "verdict": {
+  "obligation": "stride_agreement_split_refuted_f16_arena",
+  "theorem": "f16_arena_split_refuted",
+  "module": "WaveTheorem.Campaign.KvStorePaged",
+  "cert_sha256": "61266488828aa777c462b3b84d1de0aa8d54b493a6b29b6e99f49e476d51cf06",
+  "status": "refuted"
+ },
+ "gate": {
+  "verdict": "refuse",
+  "code": "STRIDE_MISMATCH",
+  "registry_entry": "f16-arena-variant"
+ },
+ "measured": null,
+ "note": "Raised by the 2026-12-06 f16 arena window (loom-optimized:tools/c2/apu-f16-arena-20261206) and the fault triage beside it (apu-f16-fault-20261206/FINDINGS.md): ours_f16.llm (artifact 1, the variant) converted the two attention readers g_ink_attention_flash2_far and g_ink_attention_flash2_ts2 to 2,048 B/plane while all 22 @g_kv_offset8 writers still wrote at 1,024 B/plane, so reader plane p read writer planes 2p and 2p+1 and reader planes 8-15 read arena nobody wrote. The adjudication is over the DEPLOYED region (planes 16, pool 4,194,304 - the fp8 1,024 B/plane geometry at 64 GiB); the window's own storage declared the same arena at 2,048 B/plane x 16 planes with derived pool 2,097,152 (reference storage d1b75d64..., recorded by data-evidence/stage0.json, sha256 06935c50c0b81f2c56fd34e335cf3dfb2481d11d1a18647d7df3bcf491cafa60, pinned by the registry entry this record cites). Static gate: scripts/arena-pairs.json entry f16-arena-variant, expect refuse:STRIDE_MISMATCH, re-derived by scripts/arena-geometry-check.py as 'stride_agreement: program [1024, 2048] vs storage [2048]'. Proved half: WaveTheorem.Campaign.KvStorePaged (lean-kernel 1e3b117) refutes reader-writer coherence for exactly these constants - f16_arena_split_refuted, axioms [propext, Quot.sound], with the parametric lemma stride_agreement_necessary and the adjudication rule stride_split_incoherent axiom-free; adjudicated by scripts/stride-agreement-check.py (gate section stride-lemma). cert_sha256 is the hash-bound proof module kernels/kvstore-paged-f16/spec.lean (manifest evidence), byte-identical to the module file. Artifact 2 (llm.rebase-fp8.honest.loom, c8ab834b...) is the CONTROL: the registry's first expect:pass pair (apu-rebase-fp8-assume-honest), the same 1,024 B/plane region made coherent by a program whose readers, writers and storage declares agree - the split is a property of the variant, not of the region. measured is null because no measurement of this candidate exists: the decision was established on CPU (static gate + the Lean record), and the two APU serves that touched the variant faulted at first kernel use (gpu.event_wait, DATA_LOSS(15)) and wedged the box - AGENTS.md trap 46, window REPORT.md verdict NOT-SERVABLE - KEEP-BF - so no window ever produced a number for it."
+}

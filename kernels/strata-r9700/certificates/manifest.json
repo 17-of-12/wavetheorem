@@ -15,38 +15,211 @@
   "claims": [
     {
       "property": "bounds_in_allocation",
-      "scope": "k_r9700_quant_f32_to_fp8_16 as shipped in the gfx1201 object (63b8bf45...); src/kernel.loom is the byte slice of its declaration (ink_hip_r9700_fp8.hip.h lines 421-443 in the v0.2.23 tag)",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "e4m3fn",
+            "float32",
+            "uint8"
+          ]
+        },
+        "aliasing": {
+          "known": false
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "k_r9700_quant_f32_to_fp8_16 as shipped in the gfx1201 object (63b8bf45...); src/kernel.loom is the byte slice of its declaration (ink_hip_r9700_fp8.hip.h lines 421-443 in the v0.2.23 tag)"
+      },
       "status": "not_attempted"
     },
     {
       "property": "numerical_error_bound",
-      "scope": "k_r9700_quant_f32_to_fp8_16 per-16 E4M3FN quantisation, scale am/448, in the shipped object (63b8bf45...)",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "e4m3fn",
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": false
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "k_r9700_quant_f32_to_fp8_16 per-16 E4M3FN quantisation, scale am/448, in the shipped object (63b8bf45...)"
+      },
       "status": "not_attempted"
     },
     {
       "property": "race_freedom",
-      "scope": "k_r9700_quant_f32_to_fp8_16 in the shipped object (63b8bf45...); the grid maps 64 (block,sub) pairs per workgroup to disjoint 16-element runs",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "e4m3fn",
+            "float32",
+            "uint8"
+          ]
+        },
+        "aliasing": {
+          "known": true,
+          "values": [
+            "none"
+          ]
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "k_r9700_quant_f32_to_fp8_16 in the shipped object (63b8bf45...); the grid maps 64 (block,sub) pairs per workgroup to disjoint 16-element runs"
+      },
       "status": "not_attempted"
     },
     {
       "property": "coverage_exactly_once",
-      "scope": "the 378-entry resource record: the inventory covers the object's kernel table; name-reconciliation.json reports every object name resolves to a source declaration (RE-lane artifact, TESTED_EMPIRICAL)",
+      "scope": {
+        "grid": {
+          "known": false
+        },
+        "block": {
+          "known": false
+        },
+        "warp": {
+          "known": false
+        },
+        "dtypes": {
+          "known": false
+        },
+        "aliasing": {
+          "known": false
+        },
+        "in_place": {
+          "known": false
+        },
+        "parametric": [],
+        "note": "the 378-entry resource record: the inventory covers the object's kernel table; name-reconciliation.json reports every object name resolves to a source declaration (RE-lane artifact, TESTED_EMPIRICAL)"
+      },
       "status": "not_attempted"
     }
   ],
   "evidence": [
-    { "path": "evidence/strata-inkling-0.1.70-gfx1201.co", "sha256": "63b8bf45b3014753a0c8bb19cbebcc7e4377427946ac402339f93f3e57b9c247" },
-    { "path": "evidence/gfx1201-kernel-inventory.json", "sha256": "0225b6af22e05aad3b85bc79c05b722156e4c482765e8e2b03dfe13e69e5cd3b" },
-    { "path": "evidence/resource-record-summary.json", "sha256": "8ccbad25f13e7d21f2f55b93b81cf621aff1e1c5daac9a364ddb41feaaa10d69" },
-    { "path": "evidence/derive_resource_record.py", "sha256": "d459da73177d464750785388773daba31df3a15f18e7186fd2ce9ce4eea83e93" },
-    { "path": "evidence/geometries.json", "sha256": "b62960cf4fe8054f6ec19501efee130ce77b79d3e724e656fd49e82bce32d7ed" },
-    { "path": "evidence/name-reconciliation.json", "sha256": "e31967499c7ecfa68ab866a7ddde278024f22563005872ecf7ca5508c1353090" },
-    { "path": "evidence/source-manifest.json", "sha256": "eeb7a8373a158a3ba6e008cfb7a6d107cf3c18f95b2834158bcd33d6568559b6" },
-    { "path": "evidence/ink_hip_r9700_cfg.hpp", "sha256": "a3bbd2a900e3cf0e19af30f09a63789495bff25d6cadea1d06ad250f9bc3c4c6" },
-    { "path": "evidence/geometry_checks.hpp", "sha256": "d7533814729ff0a7aca28fbe5a2c55d31e18e30eb9b0e1e927870e9f14f36203" },
-    { "path": "evidence/geometry.hpp", "sha256": "175775db467519ede2abf16deb923922264b85d1824631f4229ced24b33eff93" },
-    { "path": "evidence/flash_next.hpp", "sha256": "534d96c143bc931b265ee10d824093f039868eecfa2da183ae177c0561b1155b" },
-    { "path": "evidence/ink_batch.h", "sha256": "a283da3db8f11d9cec9f069690434424600ec0655d80f935bc033270820c0088" }
+    {
+      "path": "evidence/strata-inkling-0.1.70-gfx1201.co",
+      "sha256": "63b8bf45b3014753a0c8bb19cbebcc7e4377427946ac402339f93f3e57b9c247"
+    },
+    {
+      "path": "evidence/gfx1201-kernel-inventory.json",
+      "sha256": "0225b6af22e05aad3b85bc79c05b722156e4c482765e8e2b03dfe13e69e5cd3b"
+    },
+    {
+      "path": "evidence/resource-record-summary.json",
+      "sha256": "8ccbad25f13e7d21f2f55b93b81cf621aff1e1c5daac9a364ddb41feaaa10d69"
+    },
+    {
+      "path": "evidence/derive_resource_record.py",
+      "sha256": "d459da73177d464750785388773daba31df3a15f18e7186fd2ce9ce4eea83e93"
+    },
+    {
+      "path": "evidence/geometries.json",
+      "sha256": "b62960cf4fe8054f6ec19501efee130ce77b79d3e724e656fd49e82bce32d7ed"
+    },
+    {
+      "path": "evidence/name-reconciliation.json",
+      "sha256": "e31967499c7ecfa68ab866a7ddde278024f22563005872ecf7ca5508c1353090"
+    },
+    {
+      "path": "evidence/source-manifest.json",
+      "sha256": "eeb7a8373a158a3ba6e008cfb7a6d107cf3c18f95b2834158bcd33d6568559b6"
+    },
+    {
+      "path": "evidence/ink_hip_r9700_cfg.hpp",
+      "sha256": "a3bbd2a900e3cf0e19af30f09a63789495bff25d6cadea1d06ad250f9bc3c4c6"
+    },
+    {
+      "path": "evidence/geometry_checks.hpp",
+      "sha256": "d7533814729ff0a7aca28fbe5a2c55d31e18e30eb9b0e1e927870e9f14f36203"
+    },
+    {
+      "path": "evidence/geometry.hpp",
+      "sha256": "175775db467519ede2abf16deb923922264b85d1824631f4229ced24b33eff93"
+    },
+    {
+      "path": "evidence/flash_next.hpp",
+      "sha256": "534d96c143bc931b265ee10d824093f039868eecfa2da183ae177c0561b1155b"
+    },
+    {
+      "path": "evidence/ink_batch.h",
+      "sha256": "a283da3db8f11d9cec9f069690434424600ec0655d80f935bc033270820c0088"
+    }
   ],
   "assumptions": [
     "compiler_metadata_is_true: the sgpr/vgpr/shared/private counts in evidence/gfx1201-kernel-inventory.json are the compiler's own report for the shipped object (TESTED_EMPIRICAL); the occupancy checks in WaveTheorem.Campaign.StrataR9700 assume these counts and assume the object is intended to run on the target",

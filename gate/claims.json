@@ -6,7 +6,7 @@
   "claims": [
     {
       "id": "c.theorems",
-      "text": "256, in 26 Lean files, core Lean only",
+      "text": "266, in 26 Lean files, core Lean only",
       "metrics": [
         "m.theorems.count",
         "m.theorems.files"
@@ -18,7 +18,7 @@
     },
     {
       "id": "c.audit",
-      "text": "235 declarations, audited set {propext, Classical.choice, Quot.sound}",
+      "text": "245 declarations, audited set {propext, Classical.choice, Quot.sound}",
       "metrics": [
         "m.audit.decls"
       ],
@@ -29,7 +29,7 @@
     },
     {
       "id": "c.kernels",
-      "text": "36 claims across 8 packages — 32 real, 4 in the template stub",
+      "text": "42 claims across 8 packages — 38 real, 4 in the template stub",
       "metrics": [
         "m.kernels.total_claims",
         "m.kernels.packages",
@@ -52,7 +52,19 @@
         "m.kernels.kvstore-paged-indirect",
         "m.kernels.q3-flash2-ts2-rdna4",
         "m.kernels.slot-copy-reduced",
-        "m.kernels.strata-r9700"
+        "m.kernels.strata-r9700",
+        "m.kernels._template.not_attempted",
+        "m.kernels.g_dsp_zero_state.proved_concrete",
+        "m.kernels.kvstore-paged-f16.proved_symbolic",
+        "m.kernels.kvstore-paged-f16.refuted",
+        "m.kernels.kvstore-paged-f16.unsupported",
+        "m.kernels.kvstore-paged-f16-live.proved_symbolic",
+        "m.kernels.kvstore-paged-f16-live.unsupported",
+        "m.kernels.kvstore-paged-indirect.not_attempted",
+        "m.kernels.kvstore-paged-indirect.proved_symbolic",
+        "m.kernels.q3-flash2-ts2-rdna4.not_attempted",
+        "m.kernels.slot-copy-reduced.proved_concrete",
+        "m.kernels.strata-r9700.not_attempted"
       ],
       "context": "kernels/*/certificates/manifest.json claim manifests (one per package)",
       "where": [

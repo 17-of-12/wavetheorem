@@ -1,3 +1,8 @@
+---
+status: historical
+owner: proofs
+---
+
 # 10 — Design: the three Lean additions (uniqueWriter, preserves_outside, structural coverage)
 
 **Produced by:** `qwen-architect` (Qwen3.6-27B on [llm-host], 4 slots), 2026-11-24.

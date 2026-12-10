@@ -1,3 +1,8 @@
+---
+status: reference
+owner: engine
+---
+
 # 16 — Split-mutation confinement checker (Q1 obligation 1)
 
 `scripts/check-split-mutation.py` decides, mechanically, whether a C-variant

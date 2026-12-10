@@ -70,6 +70,18 @@
         },
         {
           "tokens": [
+            "256"
+          ],
+          "reason": "the C=256 re-parameterized split-kernel configuration constant (queue item Q1), quoted in the bug narrative; a deployment-contract value, not a quantity of this library"
+        },
+        {
+          "tokens": [
+            "32"
+          ],
+          "reason": "the line pointer 'report-001 README.md:32' in the source column"
+        },
+        {
+          "tokens": [
             "2026"
           ],
           "reason": "the year, in prose dates (2026-11-28, 2026-11-30, 28 November 2026)"

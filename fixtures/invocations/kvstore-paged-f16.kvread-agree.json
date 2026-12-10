@@ -1,0 +1,45 @@
+{
+ "kernel_id": "kvstore-paged-f16",
+ "source": "kernels/kvstore-paged-f16/certificates/manifest.json claim kv_read_agreement, at the package convention shape for launch-independent lemmas (the stride_agreement claims record the same way): the theorem is Nat arithmetic over (plane, position), not a launch, so the recorded geometry is the package's demo shape (grid 1, block 256, wave 32). Aliasing none because the theorem states no aliasing premise and involves no writes - the page table is a free parameter of the statement. Checked by scripts/check-claim-scope.py against the bound manifest; the theorem's substance is checked by scripts/kvread-agree-check.py (gate section kvread-agree).",
+ "target": "gfx1201",
+ "scope": {
+  "grid": {
+   "known": true,
+   "parametric": false,
+   "min": 1,
+   "max": 1
+  },
+  "block": {
+   "known": true,
+   "parametric": false,
+   "min": 256,
+   "max": 256
+  },
+  "warp": {
+   "known": true,
+   "parametric": false,
+   "min": 32,
+   "max": 32
+  },
+  "dtypes": {
+   "known": true,
+   "values": [
+    "float16"
+   ]
+  },
+  "aliasing": {
+   "known": true,
+   "values": [
+    "none"
+   ]
+  },
+  "in_place": {
+   "known": true,
+   "values": [
+    false
+   ]
+  },
+  "parametric": [],
+  "note": "the recorded shape for a launch-independent theorem: the package convention (grid 1, block 256, wave 32, the f16 KV buffer type), aliasing none (no writes, no aliasing premise). The concrete instantiation carries an empty parametric list; the claim's parametric entries record the support domain the package adjudicates."
+ }
+}

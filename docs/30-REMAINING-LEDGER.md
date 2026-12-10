@@ -1,3 +1,9 @@
+---
+status: historical
+owner: engine
+superseded_by: docs/34-DEPLOYMENT-LEDGER.md
+---
+
 # 30-REMAINING-LEDGER.md — what is left on the decode step, with provenance
 
 Date: 2026-11-27 (historical snapshot). Program: `13762314b8c0693dc5ee09068a180e6a808c9515a5972096dc2211fccfeaa3e6`
@@ -9,7 +15,7 @@ Companion rollback at the time `3037bff8…` (guarded). Cited as `inkling/kernel
 
 **Numbering note:** this ledger was assigned `docs/27` (collision: `27-R9700-KERNEL-SOURCES.md` exists),
 re-assigned `docs/28` in the dispatch (also taken: `28-MATHLIB-SCRATCHPAD.md`, committed 2026-11-26), and
-lands here at the next free number, `docs/30`. `docs/29-READING-MAP.md` is the task→document map; add a
+lands here at the next free number, `docs/30`. `docs/INDEX.md` is the task→document map; add a
 row for this file when it is useful there.
 
 **Verification policy (per dispatch):** every figure below was re-checked against the cited line on

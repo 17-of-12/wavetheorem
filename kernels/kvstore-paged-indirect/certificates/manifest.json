@@ -15,34 +15,259 @@
   "claims": [
     {
       "property": "unique_writer",
-      "scope": "declared page geometry (task.json indirect_addresses: 4 pages of 16 positions, byte stride 32768, off 0; the deployed store's address form at the pinned demo scale)",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": true,
+          "values": [
+            "page_table_injective"
+          ]
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "declared page geometry (task.json indirect_addresses: 4 pages of 16 positions, byte stride 32768, off 0; the deployed store's address form at the pinned demo scale)"
+      },
       "theorem": "LarkCertificate.indirect_unique_writer",
       "status": "proved_symbolic"
     },
     {
       "property": "coverage_exactly_once",
-      "scope": "block range [0, 4 * 16) of the declared page geometry (the complete declared page list [0, 1, 2, 3])",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": true,
+          "values": [
+            "page_table_injective"
+          ]
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "block range [0, 4 * 16) of the declared page geometry (the complete declared page list [0, 1, 2, 3])"
+      },
       "theorem": "LarkCertificate.page_table_coverage",
       "status": "proved_symbolic"
     },
     {
       "property": "bounds_in_allocation",
-      "scope": "the paged store's writes into the pool",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": false
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "the paged store's writes into the pool"
+      },
       "status": "not_attempted"
     },
     {
       "property": "race_freedom",
-      "scope": "the paged store's own trace",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": false
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "the paged store's own trace"
+      },
       "status": "not_attempted"
     },
     {
       "property": "value_matches_spec",
-      "scope": "the paged store",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": false
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "the paged store"
+      },
       "status": "not_attempted"
     },
     {
       "property": "preserves_outside",
-      "scope": "the paged store's writes vs the declared output region: the region is defined as exactly the locations of the stores of the declared page list under the declared page-table addressing form (task.json indirect_addresses: 4 pages of 16 positions, byte stride 32768, off 0); stated at the level the machine can express - the page table is a parameter of the statement (the machine model has no load constructor) and the trace-to-page link hw (the writes the trace records are exactly the stores at the page list's locations) is the premise tying the claim to the store's write set; no injectivity premise (an aliasing table collides stores within the declared region, it cannot move a write outside it)",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": true,
+          "values": [
+            "unbounded"
+          ]
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "the paged store's writes vs the declared output region: the region is defined as exactly the locations of the stores of the declared page list under the declared page-table addressing form (task.json indirect_addresses: 4 pages of 16 positions, byte stride 32768, off 0); stated at the level the machine can express - the page table is a parameter of the statement (the machine model has no load constructor) and the trace-to-page link hw (the writes the trace records are exactly the stores at the page list's locations) is the premise tying the claim to the store's write set; no injectivity premise (an aliasing table collides stores within the declared region, it cannot move a write outside it)"
+      },
       "theorem": "LarkCertificate.preserves_outside_paged",
       "status": "proved_symbolic"
     }

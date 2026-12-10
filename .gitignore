@@ -19,3 +19,9 @@ artifacts/
 
 # Operational log written by the nightly backup cron; contents are not source
 backups/repo-backup-cron.log
+
+# Local tool trees, untracked by design (docs/50 item 10): a lark checkout, its venv,
+# and playwright's scratch. Every agent's `git status` was carrying them.
+.venv-lark/
+third_party/lark/
+.playwright-mcp/

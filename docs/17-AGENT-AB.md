@@ -1,3 +1,8 @@
+---
+status: historical
+owner: programme
+---
+
 # 17 — Agent A/B: DeepSeek V4.1 Flash vs Qwen 3.6 27B, same investigation
 
 Run 2026-11-24. Both agents got the identical prompt (read-only): *what is missing to prove

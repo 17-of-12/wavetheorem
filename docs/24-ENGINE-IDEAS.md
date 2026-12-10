@@ -1,3 +1,8 @@
+---
+status: reference
+owner: engine
+---
+
 # 24 — Engine ideas worth borrowing (open-source serving stacks, 2026-11-27)
 
 Survey of 16 pinned engines for concepts applicable to Loom on one R9700: 4 sessions × 196,608 ceiling, FP8 E4M3 KV, elastic 28 GiB pool, own compiler. Receipts (clone commits, licence sha256) in `[user-home]/research/eng-survey/NOTES.md`. Paiton skipped (closed source). Citations are `repo:path:line`; Loom facts cite `RESULTS.md` (§).
@@ -191,6 +196,24 @@ The decisive identity needs no workspace at all: 12.0 GiB KV + 16.41 GiB
 weights = **28.41 GiB > 28.0 GiB**. Four simultaneous 196,608-token contexts
 are a logical address bound, not a residency promise, under FP8 KV and a
 28 GiB budget.
+
+**Measured 2026-12-02 — the identity holds, and the ceiling is the budget, not the
+card.** Charge does not depend on pool size, so these numbers transfer:
+
+| agents | context | `draft_depth 0` | `draft_depth 2` | drafting cost |
+|---|---:|---:|---:|---:|
+| 4 | 60,000 | 25.50 GiB | 26.55 GiB | +1.05 |
+| 4 | 193,001 | 28.19 GiB | 30.43 GiB | +2.24 |
+| 2 | 349,990 | 28.07 GiB | 30.18 GiB | +2.11 |
+
+At 28 GiB only the 4 x 60K shape fits either way; 4 x 193K is short by 0.19 GiB
+without drafting and 2.43 GiB with it, and 2 x 350K by 0.07 / 2.18 GiB. At 31.5 GiB
+(`32256mib`) all three fit, with 1.07 GiB margin for the shipped 4 x 193K drafting
+deck. The card is 31.86 GiB, not 32 GiB, and sampling it during that burst shows
+0.22 GiB of VRAM used outside the pool (driver page tables, command buffers, slab
+rounding) — that, not policy, is why the limit cannot be the whole card. The
+workspace term this file used (6.147 GiB) is larger than what the current package
+actually charges (~1.9 GiB at 4 x 193K with drafting).
 
 Measured workspace differs by what is *prefilling*, not just by row count:
 

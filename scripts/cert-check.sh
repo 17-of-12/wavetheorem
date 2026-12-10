@@ -34,20 +34,32 @@ for a in "$@"; do
 done
 [ -n "$CERT" ] || CERT="$ROOT/kernels/slot-copy-reduced/certificates/lark"
 
+# 2026-12-06: the venv's `lark` entry point is a console script whose interpreter and
+# package both have to resolve here. This tree was once rsynced from another host,
+# where the shebang pointed at /home/open-terminal/..., and the `lark_kernels`
+# package lives in the verifier tree rather than in either venv -- so the old
+# "is it executable" test passed while the section failed on every local run.
+# Probe an actual import, and put the verifier tree on the path that makes it work.
 if [ -z "${LARK_BIN:-}" ]; then
-  if [ -x "$ROOT/.venv-lark/bin/lark" ]; then
-    LARK_BIN="$ROOT/.venv-lark/bin/lark"
-  else
-    LARK_BIN="$ROOT/tmp/venv-lark/bin/lark"
-  fi
+  for _cand in "$ROOT/.venv-lark/bin/lark" "$ROOT/tmp/venv-lark/bin/lark"; do
+    [ -x "$_cand" ] || continue
+    _py="$(dirname "$(dirname "$_cand")")/bin/python"
+    [ -x "$_py" ] || _py="$(dirname "$_cand")/python3"
+    if PYTHONPATH="$ROOT/tmp/lark${PYTHONPATH:+:$PYTHONPATH}" "$_py" -c "import lark_kernels" >/dev/null 2>&1; then
+      LARK_BIN="$_cand"; break
+    fi
+  done
 fi
+# The package is in the verifier tree, not installed in the venv; give the console
+# script the path it needs. Harmless when the package is installed properly.
+export PYTHONPATH="$ROOT/tmp/lark${PYTHONPATH:+:$PYTHONPATH}"
 export LARK_BIN
 LEAN_BIN=${LARK_LEAN:-"$HOME/.elan/bin/lean"}
 export LARK_LEAN="$LEAN_BIN"
 CACHE=${CERT_CHECK_CACHE_DIR:-"$ROOT/tmp/cert-cache"}
 
 if [ ! -x "$LARK_BIN" ]; then
-  echo "cert-check: missing lark binary: $LARK_BIN" >&2
+  echo "cert-check: no usable lark binary (probed .venv-lark and tmp/venv-lark; each needs its own python and lark_kernels importable)" >&2
   exit 2
 fi
 if [ ! -x "$LEAN_BIN" ]; then

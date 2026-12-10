@@ -1,3 +1,8 @@
+---
+status: historical
+owner: proofs
+---
+
 # 07 — LARK port memo (adoption decision, with evidence)
 
 **Question this answers:** can we reuse the upstream verified-kernel project

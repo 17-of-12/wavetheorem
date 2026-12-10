@@ -1,1 +1,41 @@
-null
+{
+ "schema_version": 1,
+ "contract_id": "template-kernel-id",
+ "kernel": {
+  "symbol": "g_REPLACE_ME",
+  "target": "gfx1201",
+  "code_object_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "source_revision": "0000000000000000000000000000000000000000000000000000000000000000",
+  "wave_size": 32,
+  "notes": "PLACEHOLDER: replace every field before use. This file shipped as `null` until 2026-12-06, so packages copied from kernels/_template were born invalid."
+ },
+ "support_domain": {
+  "shapes": [
+   {
+    "name": "PLACEHOLDER",
+    "constraints": {
+     "position_bytes": 0,
+     "planes": 0
+    }
+   }
+  ],
+  "excluded": [
+   "PLACEHOLDER: shapes the contract explicitly does not cover"
+  ]
+ },
+ "obligations": [
+  "address_equivalence",
+  "bounds_in_allocation",
+  "byte_range_valid"
+ ],
+ "numerical_contract": {
+  "kind": "exact_integer",
+  "notes": "PLACEHOLDER: state whether the kernel makes a numerical claim at all."
+ },
+ "allocation": {
+  "expression": "PLACEHOLDER",
+  "element_size_bytes": 1,
+  "max_end_bytes": "PLACEHOLDER",
+  "source": "PLACEHOLDER"
+ }
+}

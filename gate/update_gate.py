@@ -24,7 +24,11 @@ The script is stdlib-only and fail-closed: a source line it cannot parse is a
 named error, never a silently dropped number. When the research-gate package
 is importable, --check additionally verifies the rendering token coverage with
 the tool's own extractor (every README numeric token must be either derived
-from a source or exempted with a reason, and no exemption may be stale).
+from a source or exempted with a reason, and no exemption may be stale). When
+it is NOT importable, --check still runs the registry drift check but exits 3
+(SKIP) at the end: a missing token-coverage layer is a loud, recorded skip,
+never a silent pass (docs/50 row 8 -- the note-and-continue form let the gate
+record PASS with the layer absent).
 
 Design notes
 ------------
@@ -194,6 +198,28 @@ def parse_manifests() -> dict:
     return pkgs
 
 
+def parse_manifest_statuses() -> dict:
+    """Per-package claim counts by status. The README inventory's 'By status'
+    column partitions each per-package total; the research-gate binds every
+    printed token, so the partition is derived here too -- a status count is
+    bound by its own record, not by the coincidence that it happens to equal
+    some other derived number."""
+    pkgs: dict[str, dict] = {}
+    for p in sorted((REPO / "kernels").glob("*/certificates/manifest.json")):
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        claims = doc.get("claims")
+        if not isinstance(claims, list):
+            fail(f"{p}: manifest has no 'claims' list")
+        counts: dict[str, int] = {}
+        for c in claims:
+            st = c.get("status") if isinstance(c, dict) else None
+            if not isinstance(st, str) or not st:
+                st = "missing"
+            counts[st] = counts.get(st, 0) + 1
+        pkgs[p.parent.parent.name] = counts
+    return pkgs
+
+
 def parse_readme_inventory(text: str, manifests: dict) -> dict:
     """The 'Kernel verification inventory' table in README.md."""
     sec = text.split("## Kernel verification inventory", 1)
@@ -343,7 +369,7 @@ def build_receipts(sources: dict[str, str]) -> dict:
 
 def build_measurements(th: dict, audit: dict, backlog: dict, selftest: dict,
                        intake: dict, roadmap: dict, toolchain: dict, pin: dict,
-                       manifests: dict, total: dict, quick: dict,
+                       manifests: dict, statuses: dict, total: dict, quick: dict,
                        rep_r: dict, rep_p: dict) -> dict:
     blocks = []
 
@@ -398,11 +424,19 @@ def build_measurements(th: dict, audit: dict, backlog: dict, selftest: dict,
           [meas("m.backlog.v_total", "raw.total", v["total"], CTX["backlog"]),
            meas("m.backlog.v_next", "raw.next", v.get("next", 0), CTX["backlog"])])
 
-    # --- kernel claim manifests (one block per package, receipt per manifest)
+    # --- kernel claim manifests (one block per package, receipt per manifest).
+    # The inventory's 'By status' column partitions each per-package total; every
+    # status count is derived here so the research-gate binds it by its own record
+    # (a status count is not bound by the coincidence that it equals another
+    # derived number -- the token '7' in 'proved_symbolic x7' has no other source).
     for name in sorted(manifests):
-        block(f"kernels.{name}", f"r.kernels.{name}",
-              {"claims": manifests[name]},
-              [meas(f"m.kernels.{name}", "raw.claims", manifests[name], CTX["kernels"])])
+        raw = {"claims": manifests[name]}
+        nums = [meas(f"m.kernels.{name}", "raw.claims", manifests[name], CTX["kernels"])]
+        for st in sorted(statuses.get(name, {})):
+            raw[st] = statuses[name][st]
+            nums.append(meas(f"m.kernels.{name}.{st}", f"raw.{st}",
+                             statuses[name][st], CTX["kernels"]))
+        block(f"kernels.{name}", f"r.kernels.{name}", raw, nums)
 
     # --- inventory summary (parsed from the README table, asserted equal to
     #     the manifests above at parse time)
@@ -491,15 +525,15 @@ def build_measurements(th: dict, audit: dict, backlog: dict, selftest: dict,
 
 CLAIMS = [
     {"id": "c.theorems",
-     "text": "256, in 26 Lean files, core Lean only",
+     "text": "266, in 26 Lean files, core Lean only",
      "metrics": ["m.theorems.count", "m.theorems.files"],
      "context": CTX["theorems"], "where": ["readme"]},
     {"id": "c.audit",
-     "text": "235 declarations, audited set {propext, Classical.choice, Quot.sound}",
+     "text": "245 declarations, audited set {propext, Classical.choice, Quot.sound}",
      "metrics": ["m.audit.decls"],
      "context": CTX["audit"], "where": ["readme"]},
     {"id": "c.kernels",
-     "text": f"36 claims across 8 packages {DASH} 32 real, 4 in the template stub",
+     "text": f"42 claims across 8 packages {DASH} 38 real, 4 in the template stub",
      "metrics": ["m.kernels.total_claims", "m.kernels.packages",
                  "m.kernels.real_claims", "m.kernels.template_claims"],
      "context": CTX["kernels"], "where": ["readme"]},
@@ -578,12 +612,17 @@ CLAIMS = [
 # update time because the package set is parsed from disk, not hard-coded.
 
 
-def build_claims(manifests: dict) -> dict:
+def build_claims(manifests: dict, statuses: dict) -> dict:
     claims = []
     for c in CLAIMS:
         c = dict(c)
         if c["id"] == "c.kernels.perpackage":
-            c["metrics"] = [f"m.kernels.{n}" for n in sorted(manifests)]
+            # the per-package claim cites the per-package totals AND their status
+            # partitions, so every measurement the inventory table prints is cited
+            # (the references layer fails an uncited registry entry)
+            c["metrics"] = ([f"m.kernels.{n}" for n in sorted(manifests)]
+                            + [f"m.kernels.{n}.{s}" for n in sorted(manifests)
+                               for s in sorted(statuses.get(n, {}))])
         claims.append(c)
     return {"schema": "research-gate/claims/1",
             "_doc": ["Each claim is a verbatim sentence of README.md (checked by the "
@@ -603,6 +642,8 @@ EXEMPT = [
     ("2097152", "the C=64 maximum n_keys from the deployment contract, quoted in the bug narrative"),
     ("2096962", "the lower edge of the violated n_keys range, quoted in the bug narrative"),
     ("64", "the C=64 base-kernel configuration constant, quoted throughout the bug narrative; a deployment-contract value, not a quantity of this library"),
+    ("256", "the C=256 re-parameterized split-kernel configuration constant (queue item Q1), quoted in the bug narrative; a deployment-contract value, not a quantity of this library"),
+    ("32", "the line pointer 'report-001 README.md:32' in the source column"),
     ("2026", "the year, in prose dates (2026-11-28, 2026-11-30, 28 November 2026)"),
     ("3.6", "the section pointer docs/02-TRUST.md \u00a73.6"),
     ("001", "the report label in 'Technical Report 001' / 'REPORT-001'"),
@@ -647,6 +688,7 @@ def build() -> dict[str, str]:
     toolchain = parse_toolchain(read("lean-toolchain"))
     pin = parse_toolchain_pin(read("third_party/lean-toolchain-pin.json"))
     manifests = parse_manifests()
+    statuses = parse_manifest_statuses()
     inventory = parse_readme_inventory(readme, manifests)
     total = parse_readme_total(readme, inventory)
     quick = parse_readme_quickstart(readme)
@@ -738,18 +780,21 @@ def build() -> dict[str, str]:
         "receipts.json": build_receipts(sources),
         "measurements.json": build_measurements(
             theorems, audit, backlog, selftest, intake, roadmap, toolchain, pin,
-            manifests, total, quick, rep_r, rep_p),
-        "claims.json": build_claims(manifests),
+            manifests, statuses, total, quick, rep_r, rep_p),
+        "claims.json": build_claims(manifests, statuses),
         "renderings.json": build_renderings(),
     }
     return {name: json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
             for name, doc in docs.items()}
 
 
-def check_token_coverage(docs: dict) -> None:
+def check_token_coverage(docs: dict) -> bool:
     """With the tool's own extractor: every README token covered or exempted, no
-    stale exemption. Runs only when research-gate is importable; the rendering
-    layer re-checks coverage independently at `research-gate check` time."""
+    stale exemption. Returns True when the layer ran, False when research-gate
+    was not importable and it could not -- the caller must then exit 3 (SKIP):
+    a missing coverage layer is a loud skip, never a silent pass (docs/50 row
+    8). The rendering layer re-checks coverage independently at
+    `research-gate check` time."""
     try:
         # mirror the rendering layer's pipeline exactly, so a local pass here
         # predicts the gate: prose strip (code, links, URLs, comments) then
@@ -758,9 +803,13 @@ def check_token_coverage(docs: dict) -> None:
         from research_gate.layers.rendering import (
             _prose, numeric_tokens, normalise)
     except ImportError as exc:
-        print(f"update_gate: note: research-gate not importable ({exc}); "
-              f"token-coverage cross-check skipped (the rendering layer still checks)")
-        return
+        print(f"update_gate: SKIP: research-gate not importable ({exc}); "
+              f"token-coverage cross-check DID NOT RUN. The gate section puts "
+              f"the checkout on PYTHONPATH (PYTHONPATH=$RESEARCH_GATE_DIR); a "
+              f"bare invocation without it cannot run this layer. Exit 3 "
+              f"(skip): a skip is recorded as a skip, not as a pass.",
+              file=sys.stderr)
+        return False
     readme = read("README.md")
     tokens = set(numeric_tokens(normalise(_prose(readme))))
     exempt = {t for t, _ in EXEMPT}
@@ -781,6 +830,7 @@ def check_token_coverage(docs: dict) -> None:
     unbound = tokens - exempt - allowed
     if unbound:
         fail(f"unbound README tokens (derive or exempt with a reason): {sorted(unbound)}")
+    return True
 
 
 def main() -> None:
@@ -791,7 +841,7 @@ def main() -> None:
     args = ap.parse_args()
 
     docs = build()
-    check_token_coverage(docs)
+    coverage_ran = check_token_coverage(docs)
 
     if args.check:
         bad = []
@@ -811,12 +861,23 @@ def main() -> None:
             raise SystemExit(1)
         print(f"update_gate: registries are current with the sources "
               f"({len(docs)} files verified)")
+        if not coverage_ran:
+            # The drift check above stands on its own, but this invocation did
+            # not verify the token-coverage layer: exit 3 (SKIP) so the receipt
+            # records a skip, not a pass (docs/50 row 8).
+            print("update_gate: SKIP: token-coverage layer did not run; "
+                  "exit 3 (skip), not a pass", file=sys.stderr)
+            raise SystemExit(3)
         return
 
     for name, text in sorted(docs.items()):
         (GATE_DIR / name).write_text(text, encoding="utf-8")
         print(f"wrote gate/{name}")
     print("update_gate: done. Run `research-gate check .` from the repository root.")
+    if not coverage_ran:
+        print("update_gate: SKIP: token-coverage layer did not run; "
+              "exit 3 (skip), not a pass", file=sys.stderr)
+        raise SystemExit(3)
 
 
 if __name__ == "__main__":

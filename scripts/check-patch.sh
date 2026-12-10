@@ -81,6 +81,14 @@ check() {
 }
 
 if [ "${1:-}" = "--selftest" ]; then
+  # The negative control needs the same inputs the real check needs. With none of them
+  # there is nothing to reduce and nothing to check, so it reports SKIP (3) rather than
+  # an "OK" that proved nothing; scripts/cpu-only-check.sh turns exit 3 into a recorded
+  # SKIP instead of a PASS.
+  [ -f "$PATCH" ]     || { echo "selftest SKIP: no patch at $PATCH (nothing to reduce)"; exit 3; }
+  [ -f "$BASE_FILE" ] || { echo "selftest SKIP: no $BASE_FILE (no base commit to diff against)"; exit 3; }
+  { [ -d "$LARK/.git" ] || [ -f "$LARK/lean/lakefile.toml" ]; } \
+    || { echo "selftest SKIP: no pinned LARK checkout at $LARK (nothing to check against)"; exit 3; }
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/check-patch.XXXXXX")
   trap 'rm -rf "$WORK"' EXIT
   cp "$PATCH" "$WORK/reduced.patch"
@@ -106,10 +114,16 @@ PY
   grep -qxF "+++ b/$MODULE" "$WORK/reduced.patch" \
     && { echo "selftest: reduction failed, $MODULE still in the scratch patch"; exit 1; }
   echo "selftest: running the check against the real checkout + the reduced patch"
-  if check "$LARK" "$(cat "$BASE_FILE")" "$WORK/reduced.patch"; then
-    echo "SELFTEST FAIL: the reduced patch was ACCEPTED - the check is vacuous"
-    exit 1
-  fi
+  rc=0
+  out=$(check "$LARK" "$(cat "$BASE_FILE")" "$WORK/reduced.patch" 2>&1) || rc=$?
+  [ $rc -ne 0 ] \
+    || { echo "SELFTEST FAIL: the reduced patch was ACCEPTED - the check is vacuous"; exit 1; }
+  # The rejection must be the one the reduction causes. ANY non-zero would satisfy the
+  # old form, including "base commit is not in the checkout" -- a control that passes
+  # for the wrong reason proves nothing (and did, in every tree without a checkout).
+  printf '%s\n' "$out"
+  printf '%s\n' "$out" | grep -qF "PATCH MISSING LEAN MODULE: $MODULE" \
+    || { echo "SELFTEST FAIL: rejected, but not for the dropped module (see the output above)"; exit 1; }
   echo "selftest OK: the reduced patch was rejected with the named failure above"
   exit 0
 fi

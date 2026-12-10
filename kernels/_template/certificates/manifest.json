@@ -6,22 +6,106 @@
   "claims": [
     {
       "property": "bounds_in_allocation",
-      "scope": "FILL-IN: the shape and geometry the claim would cover",
+      "scope": {
+        "grid": {
+          "known": false
+        },
+        "block": {
+          "known": false
+        },
+        "warp": {
+          "known": false
+        },
+        "dtypes": {
+          "known": false
+        },
+        "aliasing": {
+          "known": false
+        },
+        "in_place": {
+          "known": false
+        },
+        "parametric": [],
+        "note": "FILL-IN: the shape and geometry the claim would cover"
+      },
       "status": "not_attempted"
     },
     {
       "property": "race_freedom",
-      "scope": "FILL-IN: the shape and geometry the claim would cover",
+      "scope": {
+        "grid": {
+          "known": false
+        },
+        "block": {
+          "known": false
+        },
+        "warp": {
+          "known": false
+        },
+        "dtypes": {
+          "known": false
+        },
+        "aliasing": {
+          "known": false
+        },
+        "in_place": {
+          "known": false
+        },
+        "parametric": [],
+        "note": "FILL-IN: the shape and geometry the claim would cover"
+      },
       "status": "not_attempted"
     },
     {
       "property": "coverage_exactly_once",
-      "scope": "FILL-IN: the shape and geometry the claim would cover",
+      "scope": {
+        "grid": {
+          "known": false
+        },
+        "block": {
+          "known": false
+        },
+        "warp": {
+          "known": false
+        },
+        "dtypes": {
+          "known": false
+        },
+        "aliasing": {
+          "known": false
+        },
+        "in_place": {
+          "known": false
+        },
+        "parametric": [],
+        "note": "FILL-IN: the shape and geometry the claim would cover"
+      },
       "status": "not_attempted"
     },
     {
       "property": "preserves_outside",
-      "scope": "FILL-IN: the shape and geometry the claim would cover",
+      "scope": {
+        "grid": {
+          "known": false
+        },
+        "block": {
+          "known": false
+        },
+        "warp": {
+          "known": false
+        },
+        "dtypes": {
+          "known": false
+        },
+        "aliasing": {
+          "known": false
+        },
+        "in_place": {
+          "known": false
+        },
+        "parametric": [],
+        "note": "FILL-IN: the shape and geometry the claim would cover"
+      },
       "status": "not_attempted"
     }
   ],

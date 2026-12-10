@@ -15,8 +15,24 @@
 #                should be present in this environment (a `make deps` artifact
 #                in a tree that HAS the pinned checkout) was skipped. Named.
 #   FAIL         a section ran and failed (the gate exits non-zero).
+# A section that RAN and skipped itself (an external dependency it could not reach)
+# exits 3 and is recorded SKIP -- never PASS. That is the exit-code contract; see
+# sec_deploy_ledger, which is the section that needed it (an unreachable [gpu-host] was
+# recorded as PASS).
 # The receipt (default tmp/gate-receipt.json, override with GATE_RECEIPT=...)
 # names every section, its status (PASS/SKIP/FAIL), and its reason.
+#
+# USAGE
+#   scripts/cpu-only-check.sh                the whole gate, as CI runs it
+#   scripts/cpu-only-check.sh --only NAME    run exactly one section and exit with
+#                that section's status: PASS or SKIP -> 0, FAIL -> 1, unknown NAME
+#                -> 2. Before this the 2026-12-06 gate audit had to awk a section
+#                body out of this file to reproduce a single check. In --only mode
+#                the receipt's verdict is that section's own status instead of the
+#                aggregate vocabulary above. If the named section reads `lake
+#                build` output, the build runs FIRST and the run says so: a
+#                prerequisite is announced, never silently skipped.
+#   scripts/cpu-only-check.sh --help         the section names
 #
 # Run-scoped logs (trap 36): every section that writes a log writes to a fresh
 # mktemp -d directory created here, never to a fixed /tmp path or a fixed
@@ -31,6 +47,65 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.elan/bin:$PATH"
 
+# ---------------------------------------------------------------------------
+# Arguments: the whole gate, or exactly one section (--only NAME)
+# ---------------------------------------------------------------------------
+# The set of section names is the set of dispatch call sites in this file --
+# tests/test_gate_shape.py asserts every `sec_*` definition is dispatched and every
+# dispatch names a definition, so the call sites cannot drift from the definitions
+# and this list cannot drift from either.
+known_sections() {
+  grep -E '^[[:space:]]*(run_section|skip_section)[[:space:]]+"' "$0" | awk '{print $2}' | tr -d '"'
+}
+
+usage() {
+  echo "usage: $(basename "$0") [--only SECTION]"
+  echo "sections:"
+  known_sections | sort -u | sed 's/^/  /'
+}
+
+# What a section needs beyond python3, so --only can RUN the prerequisite instead of
+# quietly producing a receipt for a section that never really ran:
+#   build     -- reads `lake build` output (the workspace binary / the built oleans)
+#   toolchain -- needs elan's lake/lean installed, builds nothing here
+#   deps      -- needs a `make deps` artifact (the venv's lark CLI, the venv itself)
+#   none      -- python3 only
+section_prereq() {
+  case "$1" in
+    clean-build|cert-fixtures|challenge|nanoda|stride-lemma|decision-replay) echo build ;;
+    toolchain-pin|campaign-419)                      echo toolchain ;;
+    cert-recheck|cache-key-regression|loom-reader)   echo deps ;;
+    *)                                               echo none ;;
+  esac
+}
+
+ONLY=""
+case "${1:-}" in
+  "") ;;
+  --only)
+    [ $# -ge 2 ] || { usage >&2; exit 2; }
+    ONLY=$2; shift 2
+    ;;
+  --only=*)
+    ONLY=${1#--only=}; shift
+    ;;
+  -h|--help)
+    usage; exit 0
+    ;;
+  *)
+    echo "unknown argument: $1" >&2; usage >&2; exit 2
+    ;;
+esac
+[ $# -eq 0 ] || { echo "too many arguments: $*" >&2; usage >&2; exit 2; }
+
+if [ -n "$ONLY" ] && ! known_sections | grep -qxF "$ONLY"; then
+  echo "--only $ONLY: no such section" >&2
+  usage >&2
+  exit 2
+fi
+PREREQ=none
+[ -n "$ONLY" ] && PREREQ=$(section_prereq "$ONLY")
+
 GATE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/cpu-only-gate.XXXXXX")" || exit 1
 export GATE_TMP
 echo "run-scoped gate dir: $GATE_TMP (kept for inspection; sections log here, nowhere else)"
@@ -41,7 +116,13 @@ require_log() {
   [ -s "$1" ] || { echo "SECTION LOG MISSING: $1 (section ran but wrote nothing)"; exit 1; }
 }
 
-command -v lake >/dev/null 2>&1 || { echo "lake not found; install elan and run `make deps` first"; exit 1; }
+# The toolchain is a prerequisite of the whole gate, and of any --only target that
+# builds or elaborates something. A python3-only section must not be blocked by a
+# missing elan install -- that is how a section that needs nothing ended up looking
+# like a section that could not run.
+if [ "$PREREQ" != "none" ]; then
+  command -v lake >/dev/null 2>&1 || { echo "lake not found; install elan and run `make deps` first"; exit 1; }
+fi
 
 LARK=third_party/lark
 [ -d "$LARK/.git" ] || LARK=tmp/lark
@@ -107,15 +188,44 @@ write_receipt() {
 }
 trap 'write_receipt' EXIT
 
+# ONLY / ONLY_HIT / ONLY_STATUS: the --only filter and the single section's verdict.
+# With no --only every section runs and ONLY_STATUS stays unused.
+ONLY_HIT=0
+ONLY_STATUS=""
+
+# only_selected NAME -- does this dispatch call execute, given --only?
+only_selected() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
+
 # run_section NAME KIND FUNCNAME -- run FUNCNAME, capture output + exit code.
-# A non-zero exit records FAIL and aborts the gate (the trap writes the receipt).
+# Exit 0 records PASS; exit 3 means the section ran and skipped itself (its own
+# dependency was unreachable) and records SKIP; anything else records FAIL and
+# aborts the gate (the trap writes the receipt).
+#
+# CONSEQUENCE FOR SECTION BODIES (found by the 2026-12-06 mutation tests): bash
+# ignores `set -e` inside a subshell that is invoked as part of a `||` list, so
+# `( "$func" ) || rc=$?` does NOT abort a function at its first failing command --
+# the function runs to the end and returns the LAST command's status. A section with
+# more than one command must therefore forward each status itself (`cmd || return $?`
+# -- the form sec_contract_propagation already uses), otherwise a failing early
+# command is invisible and the section reports whatever the last command said. That
+# is exactly how an arena-geometry `--selftest` returning 1 still recorded PASS.
 run_section() {
   local name=$1 kind=$2 func=$3 rc=0
-  # Run in a subshell (inherits set -e) so an unguarded failure is contained and
-  # reported as a section FAIL; stdout is NOT captured, so long sections stream.
+  only_selected "$name" || return 0
+  ONLY_HIT=1
+  # Run in a subshell so a failure is contained and reported as a section FAIL rather
+  # than killing the shell; stdout is NOT captured, so long sections stream.
   ( "$func" ) || rc=$?
   if [ $rc -eq 0 ]; then
     record "$name" "$kind" "PASS" "ran and passed"
+    ONLY_STATUS="PASS"
+  elif [ $rc -eq 3 ]; then
+    # The section ran, found a dependency it cannot reach, and said so. That is a
+    # SKIP, not a pass -- recording it PASS is how an offline [gpu-host] green-lighted
+    # the deployment ledger (2026-12-06 audit, defect 4).
+    echo "SKIP [$kind]: $name -- ran and reported itself skipped (exit 3)"
+    record "$name" "$kind" "SKIP" "ran and reported itself skipped (exit 3)"
+    ONLY_STATUS="SKIP"
   else
     record "$name" "$kind" "FAIL" "exit $rc"
     exit 1
@@ -124,8 +234,11 @@ run_section() {
 # skip_section NAME KIND REASON -- record an honest SKIP (dependency absent).
 skip_section() {
   local name=$1 kind=$2 reason=$3
+  only_selected "$name" || return 0
+  ONLY_HIT=1
   echo "SKIP [$kind]: $name -- $reason"
   record "$name" "$kind" "SKIP" "$reason"
+  ONLY_STATUS="SKIP"
 }
 
 echo "== CPU-only gate =="
@@ -139,8 +252,10 @@ sec_deploy_ledger() {
   echo "== deployment ledger vs live (docs/34) =="
   # The ledger is the only place a deployment hash is written down, and it also carries the
   # LEDGER-SERVING anchor (unit drop-in, deploy-doc path + sha). Fails loudly when the host is
-  # reachable and contradicts the record; prints SKIP and passes when it is not, so the gate stays
-  # usable offline and in CI.
+  # reachable and contradicts the record. When it is NOT reachable the script exits 3, which
+  # run_section records as SKIP -- the old `exit 0` recorded PASS, so an offline run claimed the
+  # deployment had been verified when nothing had been read (2026-12-06 audit, defect 4). The
+  # gate still stays usable offline: a SKIP on a core section does not fail the run.
   ./scripts/deploy-ledger-check.sh
 }
 
@@ -171,6 +286,88 @@ sec_challenge() {
   # failure (TYPE_MISMATCH), not a pass. Fail-closed, bounded. The sabotage
   # test that keeps this honest is tests/test_challenge.py.
   python3 python/wavetheorem/cli.py challenge
+}
+sec_claim_scope() {
+  echo "== claim-scope schema validity of every manifest (docs/41) =="
+  # The structured claim-scope vocabulary: every kernels/*/certificates/manifest.json
+  # is validated against schemas/kernel-package.schema.json, and every claim's
+  # scope against schemas/claim-scope.schema.json, plus the rules JSON Schema
+  # cannot express (min <= max, the parametric-dimension agreement, and a proved
+  # claim never being shape-less) which the script checks in code. This section
+  # is the schema half only -- the coverage verdicts (--manifest/--invocation)
+  # are exercised by tests/test_claim_scope.py in the pytest section, which also
+  # runs the script's --selftest, so this section cannot pass vacuously.
+  python3 scripts/check-claim-scope.py --check-schemas
+}
+sec_arena_geometry() {
+  echo "== arena geometry: every registered (program, storage, deck) triple =="
+  # The static half of the gate that would have refused the f16 arena variant (AGENTS.md
+  # trap 46): for a program plus the storage and deck it will be launched with, derive the
+  # pool the service passes (`memory_bytes / (pos_bytes * planes)`, or the deck's explicit
+  # per-region pool), and check the program's own `index.assume` on that pool argument
+  # admits it -- alongside stride agreement, bounds, and coverage, so an unreadable or
+  # partial input can never read as a pass. `--pairs` walks scripts/arena-pairs.json,
+  # verifies every file's sha256 against the registry (drift is the named failure
+  # UNPARSABLE_PAIR, never a silent skip) and re-derives each entry's verdict, so a
+  # registered pair whose verdict moved fails here instead of shipping.
+  # The anti-vacuous half first (2026-12-06 audit, defect 2): `--selftest` exercises
+  # every refusal code the tool can emit -- with only `--pairs`, and every registered
+  # pair expecting `refuse:*`, a parser regression that flipped a pass into a refuse
+  # (or simply stopped reading files) was invisible, because the selftest that would
+  # notice had never been invoked by anything.
+  python3 scripts/arena-geometry-check.py --selftest || return $?
+  python3 scripts/arena-geometry-check.py --pairs || return $?
+}
+sec_stride_lemma() {
+  echo "== stride-agreement lemma: Lean-backed stride adjudication (trap 46, proved half) =="
+  # The static arena-geometry gate DETECTS a layout split by reading a program and its
+  # storage declarations; this section is the PROVED companion: a (writer, reader)
+  # stride pair is adjudicated over the deployed region (planes 16, pool 4,194,304) by
+  # elaborating the verdict in Lean against WaveTheorem.Campaign.KvStorePaged.
+  # The two pinned pairs are the adjudicated records: the deployed pair is consistent
+  # (stride_agreement_consistent / deployed_stride_pair_consistent), the 2026-12-06
+  # f16 split is REFUTED by a kernel-checked statement (stride_split_incoherent /
+  # f16_arena_split_refuted), and the 2026-12-09 fp4 pair (1104, 1104) is consistent
+  # over the fp4 pair region (planes 8, pool 4,194,304; kvPairRegion_nondegenerate /
+  # fp4_pair_stride_consistent, decision 2026-12-09-fp4-parameter-space). --selftest
+  # carries the wrong-branch controls: a driver whose branch disagrees with the
+  # constants must fail to elaborate.
+  python3 scripts/stride-agreement-check.py --selftest || return $?
+  python3 scripts/stride-agreement-check.py 1024 1024 --expect consistent || return $?
+  python3 scripts/stride-agreement-check.py 1024 2048 --expect refuted || return $?
+  python3 scripts/stride-agreement-check.py 1104 1104 --expect consistent || return $?
+}
+sec_kvread_agree() {
+  echo "== read-side KV agreement: claim obligation on Lark.KvReadAgree (kv_agree_iff) =="
+  # ADR-019: the read-side address agreement (ADR-018's surviving work) is a claim
+  # obligation, not a landed module nothing checks. The claim (kv_read_agreement) lives
+  # in the kvstore-paged-f16 and kvstore-paged-f16-live manifests and names
+  # kv_agree_iff in the pinned verifier tree, through a claim-level proof override
+  # (schemas/kernel-package.schema.json claim.proof; the challenge comparator routes it
+  # out of the main-tree twin set after validating shape, pin and declaration -- a
+  # Challenge.lean cannot span the two toolchains). This checker carries the substance:
+  # the sha pin, the declaration, the module build + elaboration, the axiom bar
+  # (propext / Quot.sound -- the module's standard set), and the claim's scope strings
+  # against the module's own ## Scope section. --selftest carries the negative controls
+  # (pin drift, undeclared theorem, scope overreach, dropped exclusion, axiom breach,
+  # malformed override): a gate that cannot fail is not a gate. No verifier tree ->
+  # exit 3, recorded SKIP (the same contract as patch-drift / decision-replay).
+  python3 scripts/kvread-agree-check.py --selftest || return $?
+  python3 scripts/kvread-agree-check.py || return $?
+}
+sec_decision_replay() {
+  echo "== decision records: every row in decisions/ replays (adjudicator, shas, registry, cert binding) =="
+  # The durable-record half of the stride adjudication. scripts/stride-agreement-check.py
+  # is the checker; a record under decisions/ is a claim that the checker, the
+  # artifacts, the pair registry and the certificate still say what the record
+  # says. Every row replays through all five legs (schema, adjudicator over its
+  # checked_values, sha256 of each artifact, the registry entry's verdict
+  # RE-DERIVED from the registered files, the cert binding); any drift is a
+  # named failure, exit 1. The selftest carries the two negative controls - a
+  # tampered checked_value must fail naming row+field, moved artifact bytes
+  # must fail naming the file - so the replay cannot pass vacuously.
+  python3 scripts/decision-replay.py --selftest || return $?
+  python3 scripts/decision-replay.py || return $?
 }
 sec_schema() {
   echo "== schema validity of fixtures =="
@@ -203,8 +400,16 @@ sec_pytest() {
 }
 sec_doc_staleness() {
   echo "== doc staleness gate (self-test, then the docs) =="
-  ./scripts/doc-staleness-check.sh --self-test
+  ./scripts/doc-staleness-check.sh --self-test || return $?
   ./scripts/doc-staleness-check.sh
+}
+sec_docs_index() {
+  echo "== docs index (docs/INDEX.md is generated and cannot drift) =="
+  # Every doc carries front matter (status/owner/superseded_by); INDEX.md is
+  # regenerated from it plus git dates and must match the committed file. A doc
+  # without front matter, a duplicate number, or a doc absent from INDEX.md is a
+  # named failure (exit 2), not a silent gap.
+  python3 scripts/docs-index.py --check
 }
 sec_theorem_index() {
   echo "== theorem index (THEOREMS.md) =="
@@ -217,9 +422,33 @@ sec_publication_gate() {
   # The committed registries must still match their sources (update_gate runs
   # in --check mode: regenerate to a temp dir, byte-compare), and the five
   # layers must pass on the publication as committed.
-  python3 gate/update_gate.py --check
-  PYTHONPATH="$RGATE" python3 -m research_gate.cli check .
+  # PYTHONPATH is set on BOTH legs (2026-12-07, docs/50 row 8): the dispatch
+  # condition below proves the checkout exists, and update_gate.py's own
+  # token-coverage layer imports research_gate -- without PYTHONPATH it could
+  # never import it and the layer silently never ran here. update_gate.py now
+  # exits 3 (SKIP) when the import fails instead of printing a note and
+  # exiting 0; run_section records exit 3 as SKIP, never PASS. Exit 3 here
+  # also stops the second leg, which could not pass against the same broken
+  # checkout anyway -- a skip is the honest verdict for the whole section.
+  PYTHONPATH="$RGATE" python3 gate/update_gate.py --check || return $?
+  PYTHONPATH="$RGATE" python3 -m research_gate.cli check . || return $?
 }
+sec_loom_publication() {
+  echo "== loom-optimized publication gate (benchmark record under research-gate) =="
+  local LOOM
+  LOOM="${LOOM_OPTIMIZED_DIR:-$(cd "$(dirname "$0")/../.." && pwd)/loom-optimized}"
+  if [ ! -x "$LOOM/gate/check.sh" ]; then
+    # exit 3, not 0: the section did not run, so it must not be recorded PASS.
+    echo "SKIP [core]: loom-optimized gate/check.sh absent at $LOOM; the benchmark record is not checked here"
+    return 3
+  fi
+  # Two directions: derive --check catches a record edited without regenerating the document,
+  # research-gate catches a number in the document that no record produces.
+  if ! ( cd "$LOOM" && RESEARCH_GATE_DIR="$RGATE" bash gate/check.sh ); then
+    echo "loom-optimized publication gate FAILED"; exit 1
+  fi
+}
+
 sec_redaction() {
   echo "== redaction gate (zero residual) =="
   if ! ./scripts/check-redacted.sh; then
@@ -251,8 +480,64 @@ sec_patch_completeness() {
   # enumerates the UNION of the tracked diff and the untracked additions under
   # the lean/Lark tree (2026-12-02 review: the tracked-only diff was vacuous
   # for the untracked 13 modules, and a BASE..HEAD diff is empty here because
-  # HEAD == BASE). Includes its own --selftest negative control.
-  ./scripts/check-patch.sh
+  # HEAD == BASE). The comment used to CLAIM it ran its own --selftest negative
+  # control (2026-12-06 audit, defect 3: it never did); now it does -- and the
+  # section's exit code is the union of the two, so a check that passes while its
+  # negative control would fail cannot green-light the gate. check-patch.sh exits 3
+  # from --selftest when there is no patch/checkout to work against, which
+  # run_section records as SKIP rather than PASS.
+  local rc=0
+  ./scripts/check-patch.sh || rc=$?
+  [ $rc -eq 0 ] || { return $rc; }
+  ./scripts/check-patch.sh --selftest || rc=$?
+  return $rc
+}
+
+sec_patch_drift() {
+  echo "== patch drift: does the committed patch still reproduce tmp/lark? =="
+  # check-patch.sh compares the patch to the VENDORED checkout, so it catches an
+  # internally incomplete patch and cannot catch the failure that recurs: patch
+  # and checkout both agree, and both are behind the source tree.  That happened
+  # twice in two dispatches (Lark.NumericFormats on 2026-12-07, Lark.KvReadAgree
+  # on 2026-12-08), both passing patch-completeness.  scripts/patch-drift.py
+  # answers the other question: every file the source tree changed since
+  # BASE_COMMIT is in the patch, the vendored bytes equal the source bytes, and
+  # the patch carries nothing the tree does not.  Its --selftest runs one
+  # negative control per leg and names each, so a leg whose parsing fails cannot
+  # report PASS (ADR-021).  Exit 3 means there is no vendored patch to check --
+  # run_section records that as SKIP, not PASS.
+  local rc=0
+  python3 scripts/patch-drift.py || rc=$?
+  [ $rc -eq 0 ] || [ $rc -eq 3 ] || return $rc
+  local drift_rc=$rc
+  rc=0
+  python3 scripts/patch-drift.py --selftest || rc=$?
+  [ $rc -eq 0 ] || return $rc
+  return $drift_rc
+}
+sec_contract_propagation() {
+  echo "== contract propagation: change surface, staleness, every kernel contract =="
+  # Catches four failures, each of which shipped at least once:
+  #  (a) a template contract that is `null`, so every package copied from
+  #      kernels/_template is born invalid (fixed 2026-12-06);
+  #  (b) a changed declared variable leaving claims looking valid (must be STALE);
+  #  (c) the tool losing its three-verdict discipline (selftest);
+  #  (d) a contract OUTSIDE the template that is schema-invalid -- q3's sat
+  #      unnoticed until 2026-12-07 because only the template was checked
+  #      (docs/50 row 13). check-contracts.py validates every
+  #      kernels/*/contract.json against schemas/contract.schema.json, keeps
+  #      the template check (the template is a promise about new packages),
+  #      and carries synthetic negative controls of its own -- a checker that
+  #      stopped reading files fails its selftest, so this leg cannot pass
+  #      vacuously.
+  python3 scripts/change-impact.py --selftest || return 1
+  python3 scripts/check-contracts.py --selftest || return $?
+  python3 scripts/check-contracts.py || return $?
+  if python3 scripts/change-impact.py --changed position_bytes=4096 >/dev/null 2>&1; then
+    echo "  FAIL: a value that violates a declared constraint was accepted"
+    return 1
+  fi
+  echo "  negative control: position_bytes=4096 refused as STALE"
 }
 sec_cache_key() {
   echo "== certificate cache-key regression (2026-12-02 review) =="
@@ -282,6 +567,13 @@ print("confinement OK: %d sites, kernels: %s" % (len(d["sites"]), ", ".join(d["k
   python3 scripts/check-split-mutation.py --selftest "$INK_BASE"
 }
 
+# --only on a section that reads `lake build` output runs the build FIRST and says
+# so: a prerequisite is announced, never silently skipped (clean-build is the build).
+if [ -n "$ONLY" ] && [ "$PREREQ" = build ] && [ "$ONLY" != "clean-build" ]; then
+  echo "--only $ONLY: this section reads \`lake build\` output -- running the build first"
+  sec_clean_build
+fi
+
 # --- main flow: run or skip each section ------------------------------------
 run_section "toolchain-pin"      core      sec_toolchain
 run_section "clean-build"        core      sec_clean_build
@@ -301,6 +593,21 @@ run_section "cert-fixtures"      core      sec_cert_fixtures
 run_section "rule-registry"      core      sec_rule_registry
 run_section "challenge"          core      sec_challenge
 
+# claim-scope schema validity: core, and it needs only python3 -- jsonschema is
+# used when present, and the script's own structural validator covers a tree
+# without it (unlike the extended `schema` section, which skips instead).
+run_section "claim-scope"       core      sec_claim_scope
+run_section "arena-geometry"    core      sec_arena_geometry
+run_section "stride-lemma"      core      sec_stride_lemma
+run_section "kvread-agree"      core      sec_kvread_agree
+run_section "decision-replay"   core      sec_decision_replay
+# contract-propagation needs only python3, so it belongs with the python-only group
+# above. It used to be dispatched from the `if [ -x "$VENV_DIR/lark" ]` guard further
+# down (and, before that, its whole branch could never resolve): in a tree without
+# the venv's lark binary the section disappeared from the receipt -- neither PASS nor
+# SKIP -- while the gate still printed a verdict (2026-12-06 audit, defect 1).
+run_section "contract-propagation" core   sec_contract_propagation
+
 if python3 -c "import jsonschema" 2>/dev/null; then
   run_section "schema"           extended  sec_schema
 else
@@ -309,15 +616,19 @@ fi
 
 run_section "pytest"             core      sec_pytest
 run_section "doc-staleness"      core      sec_doc_staleness
+run_section "docs-index"         core      sec_docs_index
 run_section "theorem-index"      core      sec_theorem_index
 
 # publication gate: research-gate is a pinned sibling of this tree (make deps
 # reports its state); absent -> public skip, as the jsonschema section.
 if [ -d "$RGATE/research_gate" ]; then
   run_section "publication-gate" core sec_publication_gate
+  run_section "loom-publication" core sec_loom_publication
 else
   skip_section "publication-gate" public \
     "research-gate checkout absent (expected sibling of this tree; override with RESEARCH_GATE_DIR=...)"
+  skip_section "loom-publication" public \
+    "research-gate checkout absent (the loom-optimized benchmark record is only bound by it)"
 fi
 # The redaction gate is a property of the PUBLISHED tree, not of this development tree: this tree
 # is where the real paths, hostnames and serials legitimately live (163 files carry them, by
@@ -350,9 +661,15 @@ else
 fi
 
 run_section "patch-completeness" core      sec_patch_completeness
+run_section "patch-drift"        core      sec_patch_drift
 # needs the pinned lark CLI (the key hashes the checker's source and the toolchain), exactly like
 # cert-recheck -- so it skips for the same reason instead of failing a fresh clone.
-if [ -x "$VENV/bin/lark" ] && { [ -d "$LARK/.git" ] || [ -f "$LARK/lean/lakefile.toml" ]; }; then
+# VENV is the interpreter (…/bin/python), so the CLI is its sibling, not "$VENV/bin/lark". The old
+# form could never resolve, which made this section skip unconditionally and look green.
+# contract-propagation used to be dispatched from here too despite needing only
+# python3 -- it now runs from the python-only group above.
+VENV_DIR=$(dirname "$VENV")
+if [ -x "$VENV_DIR/lark" ] && { [ -d "$LARK/.git" ] || [ -f "$LARK/lean/lakefile.toml" ]; }; then
   run_section "cache-key-regression" core  sec_cache_key
 else
   skip_section "cache-key-regression" public "pinned Lark checkout and/or venv absent (make deps)"
@@ -360,15 +677,33 @@ fi
 
 # split-mutation: the REAL C=256 comparison needs the inkling sibling tree
 # (a separate repo, inherently external). The synthetic selftest always runs.
-INK_BASE=[project-home]/projects/inkling/dist/pkg/inkling-kernel-handoff/programs/llm.fp8.loom
-INK_SPLITS=[project-home]/projects/inkling/tools/c2/make_splits.py
+# Sibling repo, resolved relatively so a published tree carries no absolute home path.
+# These were the literal placeholder `[project-home]/...`, which never resolves: the
+# section reported "inkling sibling tree absent" while both files were present on disk.
+ROOT_DIR=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+INK_BASE=${INK_BASE:-$ROOT_DIR/../inkling/dist/pkg/inkling-kernel-handoff/programs/llm.fp8.loom}
+INK_SPLITS=${INK_SPLITS:-$ROOT_DIR/../inkling/tools/c2/make_splits.py}
 if [ -f "$INK_BASE" ] && [ -f "$INK_SPLITS" ]; then
   export INK_BASE INK_SPLITS
   run_section "split-mutation"   extended  sec_split_mutation_real
 else
-  echo "== Q1 split-mutation: SKIPPED real pair (inkling tree absent); synthetic selftest only =="
-  python3 scripts/check-split-mutation.py --selftest
+  # In --only mode this inline selftest belongs to the split-mutation section, so it
+  # runs only when that section is the selected one (or in a full run).
+  if only_selected "split-mutation"; then
+    echo "== Q1 split-mutation: SKIPPED real pair (inkling tree absent); synthetic selftest only =="
+    python3 scripts/check-split-mutation.py --selftest
+  fi
   skip_section "split-mutation"  public    "inkling sibling tree absent; real C=256 comparison not run (synthetic selftest ran)"
+fi
+
+# --- --only: the receipt describes one section, so the verdict is its status ----
+if [ -n "$ONLY" ]; then
+  VERDICT=${ONLY_STATUS:-FAIL}
+  echo "GATE: $VERDICT (only: $ONLY; receipt: $RECEIPT)"
+  if [ "$VERDICT" = "FAIL" ]; then
+    exit 1
+  fi
+  exit 0
 fi
 
 # --- verdict ----------------------------------------------------------------

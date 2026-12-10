@@ -1,6 +1,32 @@
 {
-  "operation": "flash-attention ts2 (gfx1201 twin), kernel g_ink_attention_flash2_ts2_rdna4",
-  "status": "not_attempted",
-  "blocked": "vector.mma / fragments unmodelled (docs/08 s3)",
-  "source_sha256": "e7ce63eff482e9f909203026a7f3e0c57ceecee0b0bb74c44a5550a16a9ed647"
+  "schema_version": 1,
+  "contract_id": "q3-flash2-ts2-rdna4",
+  "kernel": {
+    "symbol": "g_ink_attention_flash2_ts2_rdna4",
+    "target": "gfx1201",
+    "code_object_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "source_revision": "e7ce63eff482e9f909203026a7f3e0c57ceecee0b0bb74c44a5550a16a9ed647",
+    "wave_size": 32,
+    "notes": "Intake-only package (docs/15 queue item Q3); no proof attempted. The source slice (src/kernel.loom, sha256 == kernel.source_revision == provenance.json origin_sha256) is NOT self-contained: loom-compile 0.3.0 refuses it standalone with three SYMBOL/002 errors because @g_kv_offset, @g_tile_adjacent and the @rdna4 target annotation are defined in the parent program (llm.loom, gfx1201 twin generator), not here. No code object therefore exists to hash, so kernel.code_object_sha256 is the zero placeholder; it must be replaced by a real artifact hash before any claim moves off not_attempted. The slice declares target(@rdna4); kernel.target here is the WaveTheorem certification target constant required by schemas/contract.schema.json (gfx1201), not the slice's Loom annotation. The kernel text carries index.assume ranges (tokens 16..8192 step 16, layer 0..47, context 16..1048576, pool 16..2147483584); those are recorded for reference only and are NOT certified as a support domain - in particular the layer 0..47 range is the one the rebase honesty pass narrowed to 0..7 (see lean-kernel:scripts/arena-pairs.json apu-rebase-fp8-assume-honest)."
+  },
+  "support_domain": {
+    "shapes": [
+      {
+        "name": "PLACEHOLDER",
+        "constraints": {}
+      }
+    ],
+    "excluded": [
+      "PLACEHOLDER: no shape is certified. Every obligation below is NOT_RUN, never PASS, until a support domain (tokens / layer / context / pool ranges and the arena geometry) is established and adjudicated against a storage declaration."
+    ]
+  },
+  "obligations": [
+    "address_equivalence",
+    "bounds_in_allocation",
+    "numerical_error_bound"
+  ],
+  "numerical_contract": {
+    "kind": "error_bound",
+    "notes": "No numerical bound is proved or tested, and none is evaluable today: docs/08 section 3 records that the verifier does not model the RDNA4 matrix (v_wmma_*) semantics these kernels use and that proving numerical behaviour of them 'is not on the table'; the honest decomposition it prescribes is the address computation, tile ownership and masking - the address_equivalence and bounds_in_allocation obligations. numerical_error_bound is nonetheless declared, because an obligation here is a requirement a candidate must satisfy (and schemas/contract.schema.json: a listed obligation cannot be removed by a campaign), not a claim that it holds; the manifest records the package's claims as not_attempted. The original blocking note (vector.mma / fragments unmodelled, docs/08 s3) is preserved verbatim in contract.stub.json."
+  }
 }

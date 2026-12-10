@@ -15,27 +15,222 @@
   "claims": [
     {
       "property": "bounds_in_allocation",
-      "scope": "demo shape (task.json)",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": true,
+          "values": [
+            "none"
+          ]
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "demo shape (task.json)"
+      },
       "status": "proved_concrete"
     },
     {
       "property": "race_freedom",
-      "scope": "demo shape (task.json)",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": true,
+          "values": [
+            "none"
+          ]
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "demo shape (task.json)"
+      },
       "status": "proved_concrete"
     },
     {
       "property": "coverage_exactly_once",
-      "scope": "demo shape (task.json)",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": true,
+          "values": [
+            "none"
+          ]
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "demo shape (task.json)"
+      },
       "status": "proved_concrete"
     },
     {
       "property": "value_matches_spec",
-      "scope": "demo shape (task.json)",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": true,
+          "values": [
+            "none"
+          ]
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "demo shape (task.json)"
+      },
       "status": "proved_concrete"
     },
     {
       "property": "preserves_outside",
-      "scope": "demo shape (task.json)",
+      "scope": {
+        "grid": {
+          "known": true,
+          "parametric": false,
+          "min": 1,
+          "max": 1
+        },
+        "block": {
+          "known": true,
+          "parametric": false,
+          "min": 256,
+          "max": 256
+        },
+        "warp": {
+          "known": true,
+          "parametric": false,
+          "min": 32,
+          "max": 32
+        },
+        "dtypes": {
+          "known": true,
+          "values": [
+            "float32"
+          ]
+        },
+        "aliasing": {
+          "known": true,
+          "values": [
+            "none"
+          ]
+        },
+        "in_place": {
+          "known": true,
+          "values": [
+            false
+          ]
+        },
+        "parametric": [],
+        "note": "demo shape (task.json)"
+      },
       "status": "proved_concrete"
     }
   ],

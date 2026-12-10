@@ -16,6 +16,17 @@ contract.json and the module docstring):
   1024 two-byte element ranges tile the 2048-byte row exactly once and the
   store's element index is the load's element index, element type opaque
   (`f16Store_bytes`).
+* `stride_agreement` / `stride_agreement_deployed_pair` /
+  `stride_agreement_split_refuted_f16_arena` / `stride_agreement_fp4_pair`
+  (the adjudicated stride records, AGENTS trap 46): coherence over a
+  nondegenerate region forces equal reader/writer strides
+  (`stride_agreement_necessary`); the deployed (1024, 1024) pair is coherent at
+  the deployed region (`deployed_stride_pair_consistent`); the 2026-12-06 f16
+  arena split (writers 1,024 B/plane, readers 2,048 B/plane) is unsatisfiable as
+  a coherent layout (`f16_arena_split_refuted`, Lean-checked REFUTED record);
+  and the 2026-12-09 fp4 pair (1104, 1104) is coherent at the fp4 pair region
+  (planes 8, pool 4,194,304; `fp4_pair_stride_consistent`,
+  decision 2026-12-09-fp4-parameter-space).
 
 Each axiom below restates one of those proved theorems as an UNPROVED
 obligation, under the challenge name `Challenge.kvstore_paged_f16.<base>`.
@@ -67,9 +78,33 @@ axiom f16Store_bytes {table : Nat -> Nat} {plane pool pos : Nat} (b : Nat)
          c') ->
         (kh', lane', j', c') = (kh, lane, j, c)
 
+axiom stride_agreement_necessary {planes pool P_w P_r : Nat}
+    (hnd : WaveTheorem.Campaign.strideRegionNondegenerate planes pool)
+    (hcoh : WaveTheorem.Campaign.strideCoherent pool planes P_w P_r) :
+    P_w = P_r
+
+axiom deployed_stride_pair_consistent :
+    ∃ (P_w P_r : Nat),
+      P_w = 1024 ∧ P_r = 1024 ∧
+      WaveTheorem.Campaign.strideCoherent 4194304 16 P_w P_r
+
+axiom f16_arena_split_refuted :
+    ¬ (∃ (P_w P_r : Nat),
+        P_w = 1024 ∧ P_r = 2048 ∧
+        WaveTheorem.Campaign.strideCoherent 4194304 16 P_w P_r)
+
+axiom fp4_pair_stride_consistent :
+    ∃ (P_w P_r : Nat),
+      P_w = 1104 ∧ P_r = 1104 ∧
+      WaveTheorem.Campaign.strideCoherent 4194304 8 P_w P_r
+
 end Challenge.kvstore_paged_f16
 
 #check Challenge.kvstore_paged_f16.kvSlot_eq_pageAddress
 #check Challenge.kvstore_paged_f16.kvSlot_lt
 #check Challenge.kvstore_paged_f16.kvBytes_lt
 #check Challenge.kvstore_paged_f16.f16Store_bytes
+#check Challenge.kvstore_paged_f16.stride_agreement_necessary
+#check Challenge.kvstore_paged_f16.deployed_stride_pair_consistent
+#check Challenge.kvstore_paged_f16.f16_arena_split_refuted
+#check Challenge.kvstore_paged_f16.fp4_pair_stride_consistent

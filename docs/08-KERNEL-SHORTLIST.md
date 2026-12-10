@@ -1,3 +1,8 @@
+---
+status: historical
+owner: engine
+---
+
 # 08 — Kernels to try tomorrow (morning shortlist)
 
 **For:** the agent working the kernel/perf side with ChatGPT. **Date:** 2026-11-24.

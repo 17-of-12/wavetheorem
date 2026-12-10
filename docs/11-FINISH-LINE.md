@@ -1,3 +1,8 @@
+---
+status: historical
+owner: proofs
+---
+
 # 11 — What is missing from the instruction set, and what "finished" would mean
 
 **Produced by:** `master-architect` (qwen4-max, remote — used at Shawn's request).

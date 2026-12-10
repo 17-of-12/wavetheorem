@@ -71,6 +71,25 @@ arithmetically consistent, not fast. The package `kernels/kvstore-paged-f16`
 binds it to the slice and to code object `e3c86d3e...` with a
 source-extraction binding; that is a digest-bound source claim, not a claim
 about the deployed binary (`docs/02` §3.2).
+
+The stride-agreement section at the end of this module is the adjudicated
+answer to the 2026-12-06 f16 arena defect (AGENTS trap 46):
+`kvRowAddr` is the addressing form every program-wide addresser of the KV
+region shares (`kvBytes` is its paged-slot instance), `strideCoherent` says
+the reader reads back at the byte the writer wrote for every addressable
+row, and `stride_agreement_necessary` proves that over a nondegenerate
+region coherence forces the two per-position strides to be equal - so the
+variant's split (writers 1,024 B/plane, readers 2,048 B/plane) is
+unsatisfiable as a coherent layout: `f16_arena_split_refuted` is the
+Lean-checked REFUTED record, `deployed_stride_pair_consistent` the matching
+CONSISTENT record for the deployed (1024, 1024) pair. The general lemma is
+parametric - the only arithmetic is cancellation of a positive common
+factor - and the constant clash (2048 vs 1024) is closed by `omega`, not by
+a computation on concrete constants. What is not modelled: the storage
+declaration's own stride agreement (the static gate
+`scripts/arena-geometry-check.py`, whose `stride_agreement` check reads the
+program and the storage declarations), the program-level site counts of the
+variant, and every region but the deployed one at concrete constants.
 -/
 
 namespace WaveTheorem.Campaign
@@ -425,5 +444,171 @@ theorem f16Store_bytes {table : Nat → Nat} {plane pool pos : Nat} (b : Nat)
     have hfb : lane' = lane := congrArg (fun p : Nat × (Nat × Nat) => p.snd.fst) hB
     have hfc : j' = j := congrArg (fun p : Nat × (Nat × Nat) => p.snd.snd) hB
     exact Prod.ext hfa (Prod.ext hfb (Prod.ext hfc hcc.symm))
+
+/-! ## Stride agreement: the f16 layout-split refutation (AGENTS trap 46) -/
+
+/-- The byte address of the row at (plane, slot) under per-position stride
+`P`, with intra-row offset `intra`:
+`(plane * pool + slot) * P + intra`. This is the addressing form shared by
+`@g_kv_offset` and `@g_kv_offset8` (`kvBytes` is the paged-slot instance,
+`slot := kvSlot table pos`) and by every program-wide addresser of the KV
+region; it is the form the 2026-12-06 f16 arena variant split. -/
+def kvRowAddr (pool P plane slot intra : Nat) : Nat :=
+  (plane * pool + slot) * P + intra
+
+/-- Reader-writer stride coherence over a region of `planes` planes and
+`pool` slots per plane: for every addressable row and every intra-row
+offset, the reader's byte address equals the writer's byte address. This is
+what "the reader reads the row the writer wrote" means at the address
+level; the intra offset cancels, so coherence is a statement about row
+bases alone. The three-way agreement (reader, writer, storage declaration)
+decomposes into this reader-writer agreement plus the storage declaration's
+own agreement with the program, which the static gate
+(`scripts/arena-geometry-check.py`, check `stride_agreement`) reads off the
+program and the storage file. -/
+def strideCoherent (pool planes P_w P_r : Nat) : Prop :=
+  ∀ (plane slot intra : Nat), plane < planes → slot < pool →
+    kvRowAddr pool P_r plane slot intra = kvRowAddr pool P_w plane slot intra
+
+/-- A region is nondegenerate when it has an addressable row beyond the
+origin: some (plane, slot) with `plane < planes`, `slot < pool` and a
+strictly positive row index `plane * pool + slot`. Every deployed KV region
+is (16 planes x pool >= 16); the refutation's witness is (0, 1). -/
+def strideRegionNondegenerate (planes pool : Nat) : Prop :=
+  ∃ (plane slot : Nat), plane < planes ∧ slot < pool ∧ 0 < plane * pool + slot
+
+/-- **Stride agreement is necessary for coherence.** Over a nondegenerate
+region, if every addressable row reads back at the byte the writer wrote
+(`strideCoherent`), the reader's and the writer's per-position strides are
+equal. Parametric in the strides and in the region: the only arithmetic is
+cancellation of a positive common factor (`Nat.eq_of_mul_eq_mul_left`), not
+a computation on concrete constants - the constant clash is closed by
+`omega` in the concrete records below. -/
+theorem stride_agreement_necessary {planes pool P_w P_r : Nat}
+    (hnd : strideRegionNondegenerate planes pool)
+    (hcoh : strideCoherent pool planes P_w P_r) :
+    P_w = P_r := by
+  obtain ⟨plane, slot, hplane, hslot, hpos⟩ := hnd
+  have h := hcoh plane slot 0 hplane hslot
+  unfold kvRowAddr at h
+  rw [Nat.add_zero] at h
+  exact (Nat.eq_of_mul_eq_mul_left hpos h).symm
+
+/-- The contrapositive, in the adjudication form: over a nondegenerate
+region, unequal per-position strides are incompatible with coherence. This
+is the theorem the checker (`scripts/stride-agreement-check.py`) cites for
+a refuted pair. -/
+theorem stride_split_incoherent {planes pool P_w P_r : Nat}
+    (hnd : strideRegionNondegenerate planes pool)
+    (hne : P_w ≠ P_r) :
+    ¬ strideCoherent pool planes P_w P_r :=
+  fun hcoh => hne (stride_agreement_necessary hnd hcoh)
+
+/-- Equal strides are coherent: the consistency witness for an agreed pair.
+This is the theorem the checker cites for a proved-consistent pair. -/
+theorem stride_agreement_consistent (pool planes P : Nat) :
+    strideCoherent pool planes P P := by
+  intro plane slot intra _ _
+  rfl
+
+/-- The deployed region geometry - 16 planes, pool 4,194,304 (`storage.loom`
+and the deployed launch) - is nondegenerate, witness (0, 1). -/
+theorem kvDeployedRegion_nondegenerate :
+    strideRegionNondegenerate 16 4194304 :=
+  ⟨0, 1, by decide, by decide, by decide⟩
+
+/-- **The deployed pair (1024, 1024) is consistent**: the witness the
+checker emits for an agreed stride pair at the deployed region. -/
+theorem deployed_stride_pair_consistent :
+    ∃ (P_w P_r : Nat),
+      P_w = 1024 ∧ P_r = 1024 ∧ strideCoherent 4194304 16 P_w P_r :=
+  ⟨1024, 1024, rfl, rfl, stride_agreement_consistent 4194304 16 1024⟩
+
+/-- **The f16 arena layout split is refuted.** The 2026-12-06 variant
+(AGENTS trap 46; `loom-optimized:tools/c2/apu-f16-arena-20261206`)
+addressed the deployed region (16 planes, pool 4,194,304) with writers at
+1,024 B/plane and readers at 2,048 B/plane. The conjunction of those two
+constants with reader-writer coherence over the deployed region is
+unsatisfiable: coherence at the addressable row (0, 1) forces
+`1 * P_r = 1 * P_w`, i.e. 2048 = 1024, which `omega` refutes. This is the
+Lean-checked REFUTED record; the static gate's `LAYOUT_SPLIT` verdict is
+the program-level detection, this is the arithmetic refusal. -/
+theorem f16_arena_split_refuted :
+    ¬ (∃ (P_w P_r : Nat),
+        P_w = 1024 ∧ P_r = 2048 ∧ strideCoherent 4194304 16 P_w P_r) := by
+  rintro ⟨P_w, P_r, hW, hR, hcoh⟩
+  have h := hcoh 0 1 0 (by decide) (by decide)
+  rw [hW, hR] at h
+  unfold kvRowAddr at h
+  omega
+
+/-- The same agreement in the deployed helpers' own addressing form
+(`kvBytes`, the paged-slot instance of `kvRowAddr`): if every plane and
+every position reads back at the byte the writer wrote, the strides agree.
+The witness is position 1, whose slot `kvSlot table 1 = table 0 * 16 + 1`
+is positive for **every** page table - no injectivity or page hypothesis is
+needed. -/
+theorem kvBytes_coherence_forces_agreement {table : Nat -> Nat}
+    {pool planes P_w P_r : Nat} (hplanes : 0 < planes)
+    (hcoh : ∀ (plane pos intra : Nat), plane < planes →
+      kvBytes table plane pool pos P_r + intra = kvBytes table plane pool pos P_w + intra) :
+    P_w = P_r := by
+  have hslot : kvSlot table 1 = table 0 * 16 + 1 := by
+    unfold kvSlot
+    have hd : 1 / 16 = 0 := by decide
+    have hm : 1 % 16 = 1 := by decide
+    rw [hd, hm]
+  have h := hcoh 0 1 0 hplanes
+  rw [Nat.add_zero] at h
+  unfold kvBytes at h
+  rw [hslot] at h
+  have hpos : 0 < 0 * pool + (table 0 * 16 + 1) := by omega
+  exact (Nat.eq_of_mul_eq_mul_left hpos h).symm
+
+/-- The split refutation in the deployed helpers' form, for **every** page
+table: no page table, plane assignment or position rescues the (1024, 2048)
+split, because position 1 always has slot >= 1. -/
+theorem kvBytes_f16_split_refuted (table : Nat -> Nat) :
+    ¬ (∀ (plane pos intra : Nat), plane < 16 →
+        kvBytes table plane 4194304 pos 2048 + intra =
+        kvBytes table plane 4194304 pos 1024 + intra) := by
+  intro hcoh
+  have hslot : kvSlot table 1 = table 0 * 16 + 1 := by
+    unfold kvSlot
+    have hd : 1 / 16 = 0 := by decide
+    have hm : 1 % 16 = 1 := by decide
+    rw [hd, hm]
+  have h := hcoh 0 1 0 (by decide)
+  rw [Nat.add_zero] at h
+  unfold kvBytes at h
+  rw [hslot] at h
+  -- h : (0 * 4194304 + (table 0 * 16 + 1)) * 2048 = (0 * 4194304 + (table 0 * 16 + 1)) * 1024,
+  -- linear in the atom `table 0`: omega refutes it (16384 * table 0 + 1024 = 0 over Nat).
+  -- (An explicit `Nat.eq_of_mul_eq_mul_left` cancellation elaborates into a
+  -- maximum-recursion-depth failure on this shape - measured, not guessed - so
+  -- the cancellation is left to omega, which is kernel-checked either way.)
+  omega
+
+/-- The fp4 pair region geometry - 8 plane regions of pool 4,194,304 slots each,
+1,104 B per record (`storage.f4e2m1-pair.loom`, apu-kv-fp4b-patch-20261208; each
+record carries one layer's K half at +0 (528 B) and V half at +528 (576 B)) -
+is nondegenerate, witness (0, 1). The pair layout halves the deployed plane
+count (16 -> 8) so the same 64 GiB deck holds the record arena at
+8 x 4,194,304 x 1,104 = 37,044,092,928 B. -/
+theorem kvPairRegion_nondegenerate :
+    strideRegionNondegenerate 8 4194304 :=
+  ⟨0, 1, by decide, by decide, by decide⟩
+
+/-- **The fp4 pair (1104, 1104) is consistent**: the record the checker
+(`scripts/stride-agreement-check.py`) emits for an agreed stride pair over the
+fp4 pair region. Writer and reader both address the 1,104 B record stride, so
+the pair is reader-writer coherent at the pair region's constants; the witness
+is `stride_agreement_consistent` instantiated at (4194304, 8, 1104). Subject:
+the 2026-12-09 pair layout (decision 2026-12-09-fp4-parameter-space), a
+program-level layout property. -/
+theorem fp4_pair_stride_consistent :
+    ∃ (P_w P_r : Nat),
+      P_w = 1104 ∧ P_r = 1104 ∧ strideCoherent 4194304 8 P_w P_r :=
+  ⟨1104, 1104, rfl, rfl, stride_agreement_consistent 4194304 8 1104⟩
 
 end WaveTheorem.Campaign

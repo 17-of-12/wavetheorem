@@ -25,6 +25,7 @@ record ``NOT_PROVED`` - "not proved, nothing to compare" - and do not fail.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -44,6 +45,17 @@ LEAN_TIMEOUT_S = 300  # docs/18 rule 5: bound every Lean invocation, one attempt
 
 # Claim statuses that assert a result and therefore bind a theorem.
 ASSERTING_STATUSES = ("proved_symbolic", "proved_concrete", "tested", "refuted")
+
+# A claim-level proof override naming the pinned verifier checkout as the
+# theorem's home (ADR-019). The package's own binding cannot express this:
+# _package_context requires a main-tree WaveTheorem. module, and a
+# Challenge.lean elaborates in one tree/toolchain, so a verifier-tree theorem
+# has no twin here; the substance is carried by scripts/kvread-agree-check.py
+# (gate section kvread-agree) and _verify_verifier_claims below is the
+# comparator's fail-closed half (shape, pin, declaration).
+VERIFIER_TREE = "lark-verifier"
+VERIFIER_OVERRIDE_KEYS = {"tree", "module", "source", "sha256"}
+_SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
 # Top-level words a challenge file must never contain (docs/32 §2): a
 # challenge is a statement, not a proof, and must not open namespaces (name
@@ -200,12 +212,17 @@ def resolve_fqns(proven_file: Path, bases: list[str]) -> dict[str, str]:
     """Resolve base names to fully-qualified names by scanning the pinned
     proof source's namespace structure. Fails closed on ambiguity: a base
     name declared in two namespaces, or not declared at all, is an error."""
-    stack: list[str] = []
-    found: dict[str, list[str]] = {}
     try:
-        lines = proven_file.read_text().splitlines()
+        text = proven_file.read_text()
     except OSError as e:
         raise Failure("PROVEN_SOURCE_MISSING", f"{proven_file}: {e}")
+    return _scan_fqns(text, bases, str(proven_file))
+
+
+def _scan_fqns(text: str, bases: list[str], source_label: str) -> dict[str, str]:
+    stack: list[str] = []
+    found: dict[str, list[str]] = {}
+    lines = text.splitlines()
     for line in lines:
         m = _NAMESPACE_RE.match(line)
         if m:
@@ -220,10 +237,10 @@ def resolve_fqns(proven_file: Path, bases: list[str]) -> dict[str, str]:
                 if not stack or stack[-1] != want:
                     raise Failure(
                         "PROVEN_SOURCE_SCAN",
-                        f"{proven_file}: `end {want}` does not match namespace stack {stack}",
+                        f"{source_label}: `end {want}` does not match namespace stack {stack}",
                     )
             elif not stack:
-                raise Failure("PROVEN_SOURCE_SCAN", f"{proven_file}: unmatched `end`")
+                raise Failure("PROVEN_SOURCE_SCAN", f"{source_label}: unmatched `end`")
             stack.pop()
             continue
         m = _THEOREM_RE.match(line)
@@ -236,15 +253,119 @@ def resolve_fqns(proven_file: Path, bases: list[str]) -> dict[str, str]:
         if len(candidates) == 0:
             raise Failure(
                 "PROVEN_SOURCE_MISMATCH",
-                f"theorem {base!r} is not declared in the proof source {proven_file}",
+                f"theorem {base!r} is not declared in the proof source {source_label}",
             )
         if len(candidates) > 1:
             raise Failure(
                 "PROVEN_SOURCE_MISMATCH",
-                f"theorem {base!r} is ambiguous in {proven_file}: {candidates}",
+                f"theorem {base!r} is ambiguous in {source_label}: {candidates}",
             )
         out[base] = candidates[0]
     return out
+
+
+# --------------------------------------------------------------------------
+# verifier-tree claim routing (ADR-019)
+# --------------------------------------------------------------------------
+
+
+def _lark_tree() -> Path | None:
+    """The pinned verifier checkout, resolved the way the gate resolves it
+    (scripts/cpu-only-check.sh: third_party/lark when it carries a .git,
+    else tmp/lark). None when neither is present."""
+    for cand in (ROOT / "third_party" / "lark", ROOT / "tmp" / "lark"):
+        if (cand / ".git").exists():
+            return cand
+    return None
+
+
+def _validate_verifier_override(prop, proof) -> None:
+    """Shape of a claim-level proof override (schemas/kernel-package.schema.json
+    claim.proof). A malformed override is a named failure, never a silent
+    exclusion: routing a claim out of comparison must be an explicit, complete
+    act."""
+    if not isinstance(proof, dict):
+        raise Failure("CLAIM_PROOF_MALFORMED", f"claim {prop!r}: proof override must be an object")
+    unknown = set(proof) - VERIFIER_OVERRIDE_KEYS
+    if unknown:
+        raise Failure("CLAIM_PROOF_MALFORMED",
+                      f"claim {prop!r}: proof override has unknown key(s) {sorted(unknown)}")
+    missing = VERIFIER_OVERRIDE_KEYS - set(proof)
+    if missing:
+        raise Failure("CLAIM_PROOF_MALFORMED",
+                      f"claim {prop!r}: proof override is missing {sorted(missing)}")
+    if proof["tree"] != VERIFIER_TREE:
+        raise Failure("CLAIM_PROOF_MALFORMED",
+                      f"claim {prop!r}: proof.tree {proof['tree']!r} is not {VERIFIER_TREE!r}")
+    for k in ("module", "source"):
+        v = proof[k]
+        if not isinstance(v, str) or not v:
+            raise Failure("CLAIM_PROOF_MALFORMED",
+                          f"claim {prop!r}: proof.{k} must be a non-empty string")
+    if not isinstance(proof["sha256"], str) or not _SHA256_RE.fullmatch(proof["sha256"]):
+        raise Failure("CLAIM_PROOF_MALFORMED",
+                      f"claim {prop!r}: proof.sha256 must be 64 hex characters")
+
+
+def _verify_verifier_claims(manifest: dict) -> list[str]:
+    """Validate every claim-level proof override, and for the lark-verifier
+    ones verify the sha pin against the pinned verifier source and that the
+    claim's theorem base is declared there (comments stripped before the scan,
+    so a docstring mention cannot masquerade as a declaration).
+
+    The twin comparison itself cannot happen in this comparator for a
+    verifier-tree theorem: a Challenge.lean imports its package's proved
+    module and elaborates in one tree/toolchain, and the verifier tree is
+    another (Lean 4.19 vs the main tree's 4.36). The substance -- declaration,
+    elaboration, the module's axiom bar, the claim's scope strings against the
+    module's own ## Scope section -- is carried by scripts/kvread-agree-check.py
+    (gate section kvread-agree), which runs in the same gate. This pass is the
+    comparator's fail-closed half: a malformed override, a drifted pin, or a
+    theorem the pinned source does not declare fails here, so a claim can never
+    be routed out of comparison into nothing.
+    Returns one note per routed claim."""
+    notes: list[str] = []
+    tree: Path | None = None
+    for c in manifest.get("claims", []):
+        if not isinstance(c, dict):
+            continue
+        proof = c.get("proof")
+        if proof is None:
+            continue
+        prop = c.get("property", "?")
+        _validate_verifier_override(prop, proof)
+        if c.get("status") not in ASSERTING_STATUSES:
+            raise Failure("CLAIM_PROOF_MALFORMED",
+                          f"claim {prop!r}: a proof override on a non-asserting claim "
+                          "routes nothing; remove it")
+        if tree is None:
+            tree = _lark_tree()
+        if tree is None:
+            raise Failure("LARK_TREE_MISSING",
+                          f"claim {prop!r} names a {VERIFIER_TREE} theorem but no pinned "
+                          "verifier checkout is present (third_party/lark or tmp/lark)")
+        src = tree / proof["source"]
+        if not src.is_file():
+            raise Failure("PROVEN_SOURCE_MISSING",
+                          f"claim {prop!r}: verifier source {src} is missing")
+        try:
+            text = src.read_text()
+        except OSError as e:
+            raise Failure("PROVEN_SOURCE_MISSING", f"claim {prop!r}: {src}: {e}")
+        digest = hashlib.sha256(src.read_bytes()).hexdigest()
+        if digest != proof["sha256"]:
+            raise Failure("CLAIM_PROOF_PIN_DRIFT",
+                          f"claim {prop!r}: {src} sha256 is {digest}, the claim pins "
+                          f"{proof['sha256']}; re-read the module and re-pin consciously")
+        base = (c.get("theorem") or "").rsplit(".", 1)[-1]
+        try:
+            cleaned = _strip_comments(text)
+        except Failure as e:
+            raise Failure("PROVEN_SOURCE_SCAN", f"claim {prop!r}: {src}: {e.detail}")
+        fqns = _scan_fqns(cleaned, [base], str(src))
+        notes.append(f"{prop}: {base} -> {fqns[base]} (pin {proof['sha256'][:12]}... "
+                     f"verified in {src})")
+    return notes
 
 
 # --------------------------------------------------------------------------
@@ -414,7 +535,15 @@ def _context_for(pkg_dir: Path, manifest: dict, ctx_cache: dict) -> Context:
     return probe
 
 
-def _theorem_bases(manifest: dict, ctx: Context) -> list[str]:
+def _theorem_bases(manifest: dict, ctx: Context) -> tuple[list[str], list[str]]:
+    """(main-tree bases, routed verifier-tree claim properties).
+
+    A claim carrying a lark-verifier proof override names a theorem in the
+    pinned verifier tree; its twin cannot be elaborated in this comparator's
+    context (tree boundary, ADR-019), so it is routed out of the main-tree
+    twin set. _verify_verifier_claims has validated the override, the pin and
+    the declaration before this point, and scripts/kvread-agree-check.py
+    carries the substance; routing into nothing is impossible."""
     if ctx.kind == "lark":
         report = json.loads(ctx.proven_file.parent.joinpath("report.json").read_text())
         bases = [
@@ -424,8 +553,9 @@ def _theorem_bases(manifest: dict, ctx: Context) -> list[str]:
         ]
         if not bases:
             raise Failure("NO_PROOF_CONTEXT", "the Lark report names no obligation theorems")
-        return bases
+        return bases, []
     bases: list[str] = []
+    routed: list[str] = []
     for c in manifest.get("claims", []):
         status = c.get("status")
         if status not in ASSERTING_STATUSES:
@@ -437,10 +567,14 @@ def _theorem_bases(manifest: dict, ctx: Context) -> list[str]:
                 f"claim {c.get('property')!r} is {status} but names no theorem; "
                 "a proved claim without a name cannot be compared",
             )
+        proof = c.get("proof")
+        if isinstance(proof, dict) and proof.get("tree") == VERIFIER_TREE:
+            routed.append(str(c.get("property", "?")))
+            continue
         bases.append(thm.rsplit(".", 1)[-1])
-    if not bases:
+    if not bases and not routed:
         raise Failure("NO_PROOF_CONTEXT", "the manifest names no proved theorems")
-    return bases
+    return bases, routed
 
 
 def _check_proven(ctx: Context, thm: Theorem, scratch: Path) -> None:
@@ -469,6 +603,11 @@ def check_package(pkg_dir: Path, ctx_cache: dict[str, Context]) -> PackageResult
         # live in - so scratch copies in the sabotage test keep the right
         # namespace.
         ns = _sanitize_pkg(manifest.get("kernel_id") or pkg)
+        # Verifier-tree claims (ADR-019) are validated before anything else:
+        # shape, pin, declaration. This also catches an override on a
+        # non-asserting claim, which the NOT_PROVED early return below would
+        # otherwise skip.
+        res.notes.extend(_verify_verifier_claims(manifest))
         asserting = [
             c for c in manifest.get("claims", [])
             if c.get("status") in ASSERTING_STATUSES
@@ -497,7 +636,7 @@ def check_package(pkg_dir: Path, ctx_cache: dict[str, Context]) -> PackageResult
         ctx = _context_for(pkg_dir, manifest, ctx_cache)
         _run_lake_build(ctx)
 
-        bases = _theorem_bases(manifest, ctx)
+        bases, routed = _theorem_bases(manifest, ctx)
         fqns = resolve_fqns(ctx.proven_file, bases)
         theorems = [Theorem(base=b, fqn=fqns[b]) for b in bases]
 
@@ -556,6 +695,9 @@ def check_package(pkg_dir: Path, ctx_cache: dict[str, Context]) -> PackageResult
         res.status = "PASS"
         res.code = "OK"
         res.detail = f"{len(theorems)}/{len(theorems)} challenge statements match the proved theorems"
+        if routed:
+            res.detail += (f"; {len(routed)} verifier-tree claim(s) routed to "
+                           f"scripts/kvread-agree-check.py ({', '.join(routed)})")
         res.theorems = theorems
         return res
     except Failure as f:
@@ -612,7 +754,7 @@ def run(packages: list[Path]) -> int:
             return EXIT_INPUT
         res = check_package(pkg_dir, ctx_cache)
         results.append(res)
-        if res.code in ("LEAN_MISSING", "LEAN_TIMEOUT", "BUILD_FAILED"):
+        if res.code in ("LEAN_MISSING", "LEAN_TIMEOUT", "BUILD_FAILED", "LARK_TREE_MISSING"):
             infra = True
     for res in results:
         line = f"{res.status:<10} {res.pkg:<28} {res.code:<26} {res.detail.splitlines()[0] if res.detail else ''}"

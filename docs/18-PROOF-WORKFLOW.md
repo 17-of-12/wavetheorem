@@ -1,3 +1,8 @@
+---
+status: normative
+owner: proofs
+---
+
 # 18 — Proof-work loop: what actually costs time, measured
 
 Written 2026-11-24 after a review of our Lean workflow (LSP, snapshot caching, proof-state reuse,

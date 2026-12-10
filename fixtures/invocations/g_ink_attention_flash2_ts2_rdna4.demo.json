@@ -1,0 +1,46 @@
+{
+  "kernel_id": "g_ink_attention_flash2_ts2_rdna4",
+  "source": "kernels/q3-flash2-ts2-rdna4/task.json (intake stub: grid 1, block 192, wave 32, all shapes [1,1])",
+  "target": "gfx1201",
+  "scope": {
+    "grid": {
+      "known": true,
+      "min": 1,
+      "max": 1,
+      "parametric": false
+    },
+    "block": {
+      "known": true,
+      "min": 192,
+      "max": 192,
+      "parametric": false
+    },
+    "warp": {
+      "known": true,
+      "min": 32,
+      "max": 32,
+      "parametric": false
+    },
+    "dtypes": {
+      "known": true,
+      "values": [
+        "float32",
+        "int32"
+      ]
+    },
+    "aliasing": {
+      "known": true,
+      "values": [
+        "none"
+      ]
+    },
+    "in_place": {
+      "known": true,
+      "values": [
+        false
+      ]
+    },
+    "parametric": [],
+    "note": "the intake stub's own launch record, checked against a manifest that declares no targets and no shape."
+  }
+}

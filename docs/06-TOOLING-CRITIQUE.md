@@ -1,3 +1,8 @@
+---
+status: historical
+owner: programme
+---
+
 # 06 — The research narrative, audited
 
 The narrative that produced the design brief (ChatGPT research summary, 2026-11-23)

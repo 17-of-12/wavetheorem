@@ -1,3 +1,8 @@
+---
+status: historical
+owner: programme
+---
+
 # 12 — External evidence gathered 2026-11-24 (web), for agents to work from
 
 Collected because three of this project's decisions were made on "no public

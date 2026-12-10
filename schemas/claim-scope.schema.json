@@ -1,0 +1,387 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "WaveTheorem claim scope (docs/41)",
+  "description": "Structured vocabulary for the `scope` field of a claim in a kernel package manifest (schemas/kernel-package.schema.json, docs/41). A scope says exactly which invocations a claim covers: the launch geometry it was proved at and the parameters it was quantified over. The rule the vocabulary exists to enforce is that `unknown` is representable and is never silently read as `covered`: every dimension is either stated (a value set) or explicitly unstated ({\"known\": false}), and scripts/check-claim-scope.py refuses to answer COVERED for a dimension it cannot read on either side. JSON Schema cannot express three of the rules, so they are enforced in code and named here (the same split schemas/kernel-package.schema.json uses for hashes): (1) min <= max; (2) a dimension marked `parametric` must have exactly one matching entry in `parametric` with the same bounds, and every `parametric` entry whose axis is grid/block/warp must match such a dimension; (3) a claim whose status asserts a result (proved_*, tested) may not leave grid, block and warp all unknown. An invocation record (the thing a claim is checked against) carries the same scope object plus a kernel_id, a source and a target; that envelope is validated in code by scripts/check-claim-scope.py, not here.",
+  "allOf": [
+    {
+      "$ref": "#/definitions/scope"
+    }
+  ],
+  "definitions": {
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grid",
+        "block",
+        "warp",
+        "dtypes",
+        "aliasing",
+        "in_place",
+        "parametric",
+        "note"
+      ],
+      "properties": {
+        "grid": {
+          "description": "Workgroup count. A scalar launch grid (task.json `launch.grid`, 'grid 3x1x1') is modelled as one dimension: the verifier has no z axis (docs/39) and the certificates and deployed listings state a single grid number.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/numeric_dim"
+            }
+          ]
+        },
+        "block": {
+          "description": "Workgroup size in threads/lanes (task.json `launch.block`, contract `block_threads`).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/numeric_dim"
+            }
+          ]
+        },
+        "warp": {
+          "description": "Wave size. On the manifest side this duplicates nothing: the value comes from `targets[].wave_size` / `contract.kernel.wave_size` and is copied here so a claim can be checked against an invocation without reopening the manifest.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/numeric_dim"
+            }
+          ]
+        },
+        "dtypes": {
+          "description": "Element types the claim covers, spelled as the IR names them (float32, float16, int32, uint8, e4m3fn, fp8). A claim about an opaque element type says so in its note rather than listing every type.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/string_set"
+            }
+          ]
+        },
+        "aliasing": {
+          "description": "Which aliasing relationships between writes the claim covers. `none` = every write target is distinct (structurally disjoint or proved injective); `page_table_injective` = writes alias exactly as a named injective page table says, and the injectivity is a stated premise; `prefix_shared` = rows may share physical pages under a host refcount; `unbounded` = arbitrary aliasing is covered. The vocabulary has no `unspecified`: an unstated aliasing rule is {\"known\": false}, which the checker reads as UNKNOWN, never as covered.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/aliasing_set"
+            }
+          ]
+        },
+        "in_place": {
+          "description": "Whether the kernel writes to a buffer it also reads. true = the output buffer's prior contents are part of the contract (a seeded/mutable output); false = every output buffer is write-only.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/bool_set"
+            }
+          ]
+        },
+        "parametric": {
+          "description": "Every symbolic parameter the claim is quantified over, with its declared bounds -- the machine-checkable form of `index.assume ... range(x, lo, hi)`. A concrete instantiation carries []. A parameter whose values are a set rather than an interval (B in {1024, 2048}) uses `one_of`; a parameter the package cannot bound is left out and said so in the note rather than given a default.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/param_decl"
+          }
+        },
+        "note": {
+          "description": "Free text for humans. On migration the original free-text scope string is preserved here verbatim; a scope object never deletes the sentence it replaced.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "numeric_dim": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/unknown_dim"
+        },
+        {
+          "$ref": "#/definitions/stated_numeric_dim"
+        }
+      ]
+    },
+    "unknown_dim": {
+      "description": "The side does not state this dimension. Exactly {\"known\": false} -- no other key is legal, so a half-written dimension (known:false plus a stray min) is a schema error rather than a silent reading.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "known"
+      ],
+      "properties": {
+        "known": {
+          "const": false
+        }
+      }
+    },
+    "stated_numeric_dim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "known",
+        "parametric"
+      ],
+      "properties": {
+        "known": {
+          "const": true
+        },
+        "parametric": {
+          "type": "boolean"
+        },
+        "min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "one_of": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "uniqueItems": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "parametric": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "description": "a parametric dimension takes its name from the matching entry in the scope's `parametric` list, so the dimension itself carries no name"
+          },
+          "else": {
+            "not": {
+              "required": [
+                "one_of"
+              ]
+            }
+          }
+        },
+        {
+          "oneOf": [
+            {
+              "required": [
+                "min",
+                "max"
+              ],
+              "not": {
+                "required": [
+                  "one_of"
+                ]
+              }
+            },
+            {
+              "required": [
+                "one_of"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "min"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "max"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "string_set": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "known"
+          ],
+          "properties": {
+            "known": {
+              "const": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "known",
+            "values"
+          ],
+          "properties": {
+            "known": {
+              "const": true
+            },
+            "values": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*$"
+              },
+              "uniqueItems": true
+            }
+          }
+        }
+      ]
+    },
+    "aliasing_set": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "known"
+          ],
+          "properties": {
+            "known": {
+              "const": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "known",
+            "values"
+          ],
+          "properties": {
+            "known": {
+              "const": true
+            },
+            "values": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "enum": [
+                  "none",
+                  "page_table_injective",
+                  "prefix_shared",
+                  "unbounded"
+                ]
+              },
+              "uniqueItems": true
+            }
+          }
+        }
+      ]
+    },
+    "bool_set": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "known"
+          ],
+          "properties": {
+            "known": {
+              "const": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "known",
+            "values"
+          ],
+          "properties": {
+            "known": {
+              "const": true
+            },
+            "values": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "boolean"
+              },
+              "uniqueItems": true
+            }
+          }
+        }
+      ]
+    },
+    "param_decl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "axis"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "axis": {
+          "enum": [
+            "grid",
+            "block",
+            "warp",
+            "other"
+          ]
+        },
+        "min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "one_of": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "uniqueItems": true
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "min",
+            "max"
+          ],
+          "not": {
+            "required": [
+              "one_of"
+            ]
+          }
+        },
+        {
+          "required": [
+            "one_of"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "min"
+                ]
+              },
+              {
+                "required": [
+                  "max"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

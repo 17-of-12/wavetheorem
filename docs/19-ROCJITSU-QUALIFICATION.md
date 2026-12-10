@@ -1,3 +1,8 @@
+---
+status: reference
+owner: engine
+---
+
 # 19 — Rocjitsu Qualification (WP-038)
 
 > **Read order.** Sections, top to bottom: qualification on [gpu-host] (what the emulator is and is not) ->

@@ -1,0 +1,42 @@
+{
+  "kernel_id": "g_dsp_zero_state",
+  "source": "synthetic negative control: an invocation record whose workgroup size was never recorded",
+  "target": "gfx1201",
+  "scope": {
+    "grid": {
+      "known": true,
+      "min": 1,
+      "max": 1,
+      "parametric": false
+    },
+    "block": {
+      "known": false
+    },
+    "warp": {
+      "known": true,
+      "min": 32,
+      "max": 32,
+      "parametric": false
+    },
+    "dtypes": {
+      "known": true,
+      "values": [
+        "float32"
+      ]
+    },
+    "aliasing": {
+      "known": true,
+      "values": [
+        "none"
+      ]
+    },
+    "in_place": {
+      "known": true,
+      "values": [
+        false
+      ]
+    },
+    "parametric": [],
+    "note": "grid matches the certified demo shape, block is unrecorded: UNKNOWN must not be read as COVERED."
+  }
+}

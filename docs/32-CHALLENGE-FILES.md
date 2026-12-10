@@ -1,3 +1,8 @@
+---
+status: normative
+owner: proofs
+---
+
 # 32 — Challenge files and the comparator
 
 **Status:** active
@@ -104,6 +109,8 @@ exit non-zero on any.
 | `TYPE_MISMATCH` | a matched twin's elaborated type differs from the proved theorem's |
 | `NO_PROOF_CONTEXT` | asserting claims but neither a binding nor a certificate identifies the theorems |
 | `CLAIM_NO_THEOREM` | an asserting claim names no theorem |
+| `CLAIM_PROOF_MALFORMED` / `CLAIM_PROOF_PIN_DRIFT` | a verifier-tree claim's `proof` override is malformed, or the pinned source's sha256 no longer matches (§9) |
+| `LARK_TREE_MISSING` | a verifier-tree claim exists but the verifier tree is absent — infrastructure, exit 3 (§9) |
 | `PROVEN_SOURCE_MISMATCH` / `_SOURCE_MISSING` / `_SOURCE_SCAN` / `_RUN_FAILED` | the pinned proof source does not declare the named theorems (or the scan is ambiguous) |
 | `LEAN_MISSING` / `LEAN_TIMEOUT` / `BUILD_FAILED` | infrastructure, exit 3 — a comparator that cannot run its Lean is not green |
 
@@ -175,3 +182,33 @@ package identity, deliberately, so a copy cannot escape it by living elsewhere.
   but differently-named binders print identically (both sides are elaborated in the same
   module's context); genuinely different statements print differently. That is the right
   granularity for this exposure.
+
+## 9. Verifier-tree claims: routing, and where the substance lives (ADR-019)
+
+A claim's theorem may live in the **pinned verifier tree** rather than the package's
+own proof context: `kv_read_agreement` (bound in `kernels/kvstore-paged-f16` and its
+live twin, ADR-019) names `Lark.KvReadAgree.kv_agree_iff`, which is elaborated under
+the verifier tree's own 4.19 toolchain and cannot be twin-set by the package's
+`Challenge.lean` (which elaborates in the package context, §2). The comparator
+routes such claims out of the twin comparison after validating, in order:
+
+1. the override's shape — `proof` must be an object with `tree == "lark-verifier"`,
+   `module`, `source`, `sha256` (`CLAIM_PROOF_MALFORMED`);
+2. the tree exists (`LARK_TREE_MISSING`, exit 3 — infrastructure, not a verdict);
+3. the source exists and its sha256 matches the pin (`PROVEN_SOURCE_MISSING`,
+   `CLAIM_PROOF_PIN_DRIFT`);
+4. the theorem is declared in the pinned source, resolved to its FQN
+   (`PROVEN_SOURCE_MISMATCH` when undeclared or ambiguous, `PROVEN_SOURCE_SCAN`
+   when the namespace scan is).
+
+What the comparator does **not** do for these claims is the axiom bar, the module
+build or the scope grounding: that is `scripts/kvread-agree-check.py` (gate section
+`kvread-agree`), which re-checks the pin, resolves the FQN by building and
+elaborating the module, audits the axioms against `propext` / `Quot.sound`, and
+grounds the claim's scope strings against the module's own `## Scope` section.
+The comparator's note on a routed claim carries the verified pin
+(`kv_agree_iff -> LarkKvReadAgree.kv_agree_iff (pin 104fc2beb9a2... verified ...)`)
+so the routing is visible in the CLI's output, not silent. The negative controls
+— pin drift, undeclared theorem, malformed override — are in the checker's
+`--selftest` and `tests/test_kvread_agree.py`; a routed claim whose validator
+cannot fail would be the §8 exposure re-introduced through the routing hole.

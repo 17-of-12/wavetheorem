@@ -1,3 +1,8 @@
+---
+status: normative
+owner: proofs
+---
+
 # 02 — Trust policy
 
 The project's value depends on its claims being honestly labelled. This file is

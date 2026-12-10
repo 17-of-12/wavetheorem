@@ -63,6 +63,8 @@ inductive Index where
   | mul : Index → Index → Index
   | div : Index → Index → Index
   | mod : Index → Index → Index
+  | min : Index → Index → Index
+  | max : Index → Index → Index
   deriving DecidableEq, Repr
 
 inductive Predicate where
@@ -169,6 +171,19 @@ def evalIndex (g : Geometry) (t : Nat) (s : State α) : Index → Option Int
       let x ← evalIndex g t s a
       let y ← evalIndex g t s b
       if y = 0 ∨ x < 0 ∨ y < 0 then none else some (x % y)
+  -- `index.min` / `index.max`: the Loom SDK's signed minimum and maximum of
+  -- two logical coordinate values (`loom/dialect/index/defs.py:358-386`,
+  -- "Signed minimum of two logical coordinate values" / "Signed maximum of
+  -- two logical coordinate values"; both commutative, lowered to
+  -- `loom::index::min` / `loom::index::max` at
+  -- `loom/format/cxx/expressions.py:963-975`).  The comparison is signed, on
+  -- `Int`: on this toolchain `min` / `max` are definitionally
+  -- `if x ≤ y then x else y` / `if x ≤ y then y else x` (core carries no
+  -- `Int.min` constant), which is the signed semantics those docstrings name.
+  -- The `int32` range check applies as in every case: a negative result
+  -- leaves the machine's nonnegative profile and evaluates to `none`.
+  | .min a b => do int32 (min (← evalIndex g t s a) (← evalIndex g t s b))
+  | .max a b => do int32 (max (← evalIndex g t s a) (← evalIndex g t s b))
 
 def evalPredicate (g : Geometry) (t : Nat) (s : State α) : Predicate → Option Bool
   | .lt a b => return (← evalIndex g t s a) < (← evalIndex g t s b)
@@ -1107,7 +1122,10 @@ def flattenIndex (t : Nat) (s : State α) : Nat → Int :=
     exactly as `evalIndex` does; `.ivar r` reads the assignment
     (typically `flattenIndex t s`).  Division and modulo are totalized to
     `0` when the divisor is `0`, a case where `evalIndex` returns
-    `none` anyway. -/
+    `none` anyway.  `.min`/`.max` are the SDK's signed minimum/maximum
+    (`index.min`/`index.max`, `loom/dialect/index/defs.py:358-386`); on
+    `Int`, `min`/`max` are definitionally the signed `if x ≤ y` forms, so
+    no totalization is needed - they are total already. -/
 def IndexAsFn (g : Geometry) (t : Nat) (assign : Nat → Int) : Index → Int
   | .const n => n
   | .tid => Int.ofNat (t % g.block)
@@ -1123,6 +1141,8 @@ def IndexAsFn (g : Geometry) (t : Nat) (assign : Nat → Int) : Index → Int
   | .mod a b =>
       let y := IndexAsFn g t assign b
       if y = 0 then 0 else IndexAsFn g t assign a % y
+  | .min a b => min (IndexAsFn g t assign a) (IndexAsFn g t assign b)
+  | .max a b => max (IndexAsFn g t assign a) (IndexAsFn g t assign b)
 
 /-! ### Agreement with the machine -/
 
@@ -1268,6 +1288,34 @@ theorem evalIndex_asFn_agrees (g : Geometry) (t : Nat) (s : State α) (e : Index
         by_cases hy0 : y = 0
         · exact False.elim (hbad (Or.inl hy0))
         · simp [hy0]
+  | min a b ih_a ih_b =>
+      intro he
+      have hsum : Option.bind (evalIndex g t s a)
+          (fun x => Option.bind (evalIndex g t s b) (fun y => int32 (min x y))) = some v := he
+      rw [Option.bind_eq_some] at hsum
+      obtain ⟨x, hxa, h₁⟩ := hsum
+      have hinner : Option.bind (evalIndex g t s b) (fun y => int32 (min x y)) = some v := h₁
+      rw [Option.bind_eq_some] at hinner
+      obtain ⟨y, hyb, h₂⟩ := hinner
+      have hx : IndexAsFn g t (flattenIndex t s) a = x := ih_a x hxa
+      have hy : IndexAsFn g t (flattenIndex t s) b = y := ih_b y hyb
+      rcases (int32_some (min x y) v h₂) with rfl
+      simp only [IndexAsFn]
+      rw [hx, hy]
+  | max a b ih_a ih_b =>
+      intro he
+      have hsum : Option.bind (evalIndex g t s a)
+          (fun x => Option.bind (evalIndex g t s b) (fun y => int32 (max x y))) = some v := he
+      rw [Option.bind_eq_some] at hsum
+      obtain ⟨x, hxa, h₁⟩ := hsum
+      have hinner : Option.bind (evalIndex g t s b) (fun y => int32 (max x y)) = some v := h₁
+      rw [Option.bind_eq_some] at hinner
+      obtain ⟨y, hyb, h₂⟩ := hinner
+      have hx : IndexAsFn g t (flattenIndex t s) a = x := ih_a x hxa
+      have hy : IndexAsFn g t (flattenIndex t s) b = y := ih_b y hyb
+      rcases (int32_some (max x y) v h₂) with rfl
+      simp only [IndexAsFn]
+      rw [hx, hy]
 
 /-! ### Part 2 — the slot-copy store shape -/
 
@@ -1554,6 +1602,11 @@ theorem slotCopy_exactly_once (g : Geometry) (buffer wgs laneCount stride base :
 #print axioms LarkIndexEval.activeThreads_nodup
 #print axioms LarkIndexEval.activeThreads_slotOffset_inj
 #print axioms LarkIndexEval.slotCopy_exactly_once
+-- The new `Index` constructors of the machine-model extension
+-- (`index.min`/`index.max`): data declarations, but the change that
+-- introduced them asks for their footprint on the record.
+#print axioms Lark.Index.min
+#print axioms Lark.Index.max
 
 end LarkIndexEval
 /-

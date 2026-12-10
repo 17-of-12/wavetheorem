@@ -1,3 +1,8 @@
+---
+status: reference
+owner: proofs
+---
+
 # 37 — Verifier asset inventory: what is already proved, and what is not connected
 
 Written 2026-11-29 from a full read of the verifier tree plus a cold build of every family. It exists because

@@ -1,0 +1,225 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://wavetheorem.invalid/schemas/decision.schema.json",
+  "title": "WaveTheorem adjudicated decision record",
+  "description": "One durable adjudicated decision: a question, the configuration it was decided in, the artifacts it names (each pinned by path + sha256), the verdict an adjudicator produced (theorem, module, hash-bound proof module, claim-vocabulary status), the gate verdict it is registered under (arena-pairs registry entry), and any measurement bound to it (null when none exists). A record is durable only while it replays: scripts/decision-replay.py re-derives the verdict through the adjudicator, re-hashes every artifact, re-checks the registry entry's verdict against scripts/arena-pairs.json, and resolves the certificate binding; any drift is a named failure. additionalProperties is false at every level: a field that cannot be filled truthfully is left out and said why in `note`, never invented.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "decision_id",
+    "date",
+    "question",
+    "config",
+    "artifacts",
+    "contract_id",
+    "shape",
+    "checked_values",
+    "verdict",
+    "gate",
+    "measured",
+    "note"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "decision_id": {
+      "type": "string",
+      "description": "Stable identifier, equal to the record file's stem: date + slug.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9][a-z0-9._-]{0,80}$"
+    },
+    "date": {
+      "type": "string",
+      "description": "The date the decision was adjudicated (not the date the record was written down).",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "question": {
+      "type": "string",
+      "description": "The adjudicated question, in one sentence.",
+      "minLength": 1
+    },
+    "note": {
+      "type": "string",
+      "description": "Provenance: the window or analysis that raised the question, where the evidence lives, the role of each artifact, and why every nullable field is null. A record whose note cannot explain its nulls is not replayable.",
+      "minLength": 1
+    },
+    "config": {
+      "type": "object",
+      "description": "The launch configuration the decision was made in: the deck the artifacts were staged or served with. Cross-checked against the registry entry's deck by the replay gate.",
+      "additionalProperties": false,
+      "required": ["rows", "context", "memory_bytes"],
+      "properties": {
+        "rows": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "context": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "memory_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pools": {
+          "type": "object",
+          "description": "Explicit per-region pools when the deck states them (the registry's `pools` map), else derived from memory_bytes.",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "description": "Every file the decision names, each pinned by absolute path and sha256. The replay gate re-hashes each one; a moved byte is a named failure.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "contract_id": {
+      "type": "string",
+      "description": "The kernel contract whose package carries the adjudicated record (kernels/<pkg>/contract.json). The replay gate resolves it to exactly one package and checks the manifest's claim against verdict.obligation/theorem/status.",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+    },
+    "shape": {
+      "type": "object",
+      "description": "Launch shape, in the docs/41 vocabulary. A decision about launch-independent arithmetic (as the stride records are) states null per dimension and says why in the note, exactly as the manifest claim it mirrors.",
+      "additionalProperties": false,
+      "required": ["grid", "block", "warp", "note"],
+      "properties": {
+        "grid": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "block": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "warp": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "checked_values": {
+      "type": "object",
+      "description": "The exact constants the adjudicator was given and the region it adjudicated over. The stride adjudicator (scripts/stride-agreement-check.py) pins the deployed region and is re-run over these values by the replay gate; a region outside its pin is refused, not flagged around.",
+      "additionalProperties": false,
+      "required": ["position_bytes_writer", "position_bytes_reader", "planes", "pool"],
+      "properties": {
+        "position_bytes_writer": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Per-position bytes the WRITERS address with (B/plane)."
+        },
+        "position_bytes_reader": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Per-position bytes the READERS address with (B/plane)."
+        },
+        "planes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Planes of the adjudicated region."
+        },
+        "pool": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Slots per plane of the adjudicated region."
+        }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "description": "The adjudicated verdict: which obligation was decided, by which theorem in which module, with which hash-bound proof module, at which claim-vocabulary status (scripts/check-claim-scope.py).",
+      "additionalProperties": false,
+      "required": ["obligation", "theorem", "module", "cert_sha256", "status"],
+      "properties": {
+        "obligation": {
+          "type": "string",
+          "description": "The manifest claim property the record files under (kernels/<pkg>/certificates/manifest.json claims[].property).",
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "theorem": {
+          "type": "string",
+          "description": "The Lean theorem that decided it (unqualified, as the manifest claim names it).",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_']*$"
+        },
+        "module": {
+          "type": "string",
+          "description": "The Lean module declaring it (dotted; maps to a file under the tree root).",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.]*$"
+        },
+        "cert_sha256": {
+          "type": "string",
+          "description": "sha256 of the hash-bound proof module: the evidence `spec.lean` the contract package's manifest binds, byte-identical to the module named by `module`. The replay gate re-hashes both and requires agreement.",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Claim vocabulary (scripts/check-claim-scope.py).",
+          "enum": [
+            "proved_symbolic",
+            "proved_concrete",
+            "tested",
+            "refuted",
+            "unsupported",
+            "timeout",
+            "not_attempted"
+          ]
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "description": "The static-gate verdict the decision is registered under: the scripts/arena-pairs.json entry whose `expect` is exactly verdict[:code]. The replay gate re-derives the entry's verdict from the registered files rather than quoting it.",
+      "additionalProperties": false,
+      "required": ["verdict", "code", "registry_entry"],
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": ["pass", "refuse"]
+        },
+        "code": {
+          "type": ["string", "null"],
+          "description": "The refusal reason code (arena-geometry-check.py vocabulary), or null for a passing entry. Part of the assertion: `refuse:STRIDE_MISMATCH` is not satisfied by a refusal for another reason.",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        },
+        "registry_entry": {
+          "type": "string",
+          "description": "The `name` of the entry in scripts/arena-pairs.json.",
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        }
+      }
+    },
+    "measured": {
+      "type": ["null", "string"],
+      "description": "Path to the measurement record bound to this decision, or null when none exists (a decision refused on CPU, or one whose candidate never produced a measurement). A non-null value must be an absolute path that exists; the replay gate checks it, and null must be explained in `note`.",
+      "pattern": "^/",
+      "minLength": 1
+    }
+  }
+}

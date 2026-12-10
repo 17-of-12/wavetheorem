@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "decision_id": "2026-12-09-fp4-parameter-space",
+  "date": "2026-12-09",
+  "question": "What is the legal parameter space of the fp4 pair KV layout (8 plane regions of 1,104 B records at pool 4,194,304), and does the pair program's physical32 contract state the arena's honest bound or an over-promise?",
+  "config": {
+    "rows": 4,
+    "context": 196608,
+    "memory_bytes": 68719476736,
+    "pools": {
+      "draft": 16777216,
+      "kv": 4194304
+    }
+  },
+  "artifacts": [
+    {
+      "path": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4b3-20261209/work/out/llm.fp4b3-far2v.loom",
+      "sha256": "565b74dee4640d227a2b279c7b84ab27dde6261bc30d7517f8ec50194f451a85"
+    },
+    {
+      "path": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4b-patch-20261208/work/storage.f4e2m1-pair.loom",
+      "sha256": "697d1256462277e3168c04eb46e214070fe129d43b206b21f2b3b36bbfb899aa"
+    },
+    {
+      "path": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4-parameter-space-20261209/out/llm.fp4b3-far2v.assume-honest.loom",
+      "sha256": "85b7313cf324b430f1276554eedacbc3cea342519c5364cf9d3404dbc2c141a4"
+    },
+    {
+      "path": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4-parameter-space-20261209/records/sweep-pair-prepatch.json",
+      "sha256": "ebe0e65cc1938f3bba0e0d37072ee9ed002034c35df66c43328950634f7504ef"
+    },
+    {
+      "path": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4-parameter-space-20261209/records/gate-pair.json",
+      "sha256": "56277cd6d2d1889b37a1e548c17aa55d47c491ea189a0d6678fb6db355fb2ec4"
+    },
+    {
+      "path": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4-parameter-space-20261209/records/gate-deployed-vs-pairstorage.json",
+      "sha256": "f2eeeb0dc79966a21a858e8243aaa1620197a06684eb9bd9a2fdfdb6c0bb942a"
+    },
+    {
+      "path": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4-parameter-space-20261209/records/gate-pair-derived-pool.json",
+      "sha256": "d9bb7a65742b41889b5490ae2f702c44bed947d045d486bb4685ef21b88c0039"
+    }
+  ],
+  "contract_id": "kvstore-paged-f16.wp062",
+  "shape": {
+    "grid": 1,
+    "block": 256,
+    "warp": 32,
+    "note": "Launch-independent Nat arithmetic recorded at the package-convention shape, exactly as the stride_agreement claims this record mirrors do: the coherence lemma states no launch geometry; the convention shape is what the manifest's claim scope carries."
+  },
+  "checked_values": {
+    "position_bytes_writer": 1104,
+    "position_bytes_reader": 1104,
+    "planes": 8,
+    "pool": 4194304
+  },
+  "verdict": {
+    "obligation": "stride_agreement_fp4_pair",
+    "theorem": "fp4_pair_stride_consistent",
+    "module": "WaveTheorem.Campaign.KvStorePaged",
+    "cert_sha256": "61266488828aa777c462b3b84d1de0aa8d54b493a6b29b6e99f49e476d51cf06",
+    "status": "proved_symbolic"
+  },
+  "gate": {
+    "verdict": "pass",
+    "code": null,
+    "registry_entry": "apu-kv-fp4b3-pair-assume-honest"
+  },
+  "measured": "[project-home]/projects/loom-optimized/tools/c2/apu-kv-fp4-parameter-space-20261209/records/sweep-pair-postpatch.json",
+  "note": "Raised by docs/54-PARAMETER-SPACE.md S6.1 (the deployed program's physical32 assume admits 2^27-1 against a 68.7 GB arena that refuses >= 3,932,160) and the fp4 pair campaign (loom-optimized:tools/c2/apu-kv-fp4b3-20261209, apu-kv-fp4b-patch-20261208). CPU-only lane, lean-kernel worktree [user-home]/wt/fpx; no card, no service, no deploy. WHAT WAS DECIDED: the pair layout's legal parameter space at the staged deck (rows 4, context 196,608, memory 68,719,476,736 B, pools kv 4,194,304 / draft 16,777,216 stated explicitly - memory_bytes alone derives pool 7,780,737, which the program's pool assume [16, 4,194,304] refuses: POOL_NOT_ADMITTED, artifact gate-pair-derived-pool.json), and the physical32 over-promise is closed on the assume side, not the arena side. WHY THAT SIDE: the assume is the over-promising side (the contract admits values the arena refuses), while the arena geometry is the pair layout's own contract; making the arena refuse earlier would move the pair's geometry, not its contract. The change is two literals in the pair program's two inline addressers (lean-kernel:scripts/fp4-pair-assume-honest.py, selftest PASS with 5 negative controls; sites identified structurally - addresser body + stride constant - and refused on any count mismatch or stray restatement): @g_kv_offset8 (line 62, 1,104 B pair record) 134,217,727 -> 262,142; @g_kv_offset (line 27, 2,048 B draft plane) 134,217,727 -> 1,048,575. THE BOUNDS ARE MEASURED, NOT HAND-DERIVED: the pre-patch sweep (artifact sweep-pair-prepatch.json) puts the top-basis refusal thresholds at 262,143 (kv) and 1,048,576 (draft); the kv bound is 262,142 and NOT 262,143 because the e4m3 readers still move 1,024 B spans and at the last record the V access sits at record_base+528 with width 1,024, overrunning the arena end by 447 B at slot = pool-1 (measured: last byte arena+975 at physical32 262,143, plane 15). OUTCOME (measured field, post-patch sweep): 9/9 legal boxes, 0 refused points, 18/18 points legal, disagreements 36 -> 2, the two survivors being BOUNDS_UNBOUNDED (g_ink_attn_split, g_ink_attn_split_span - scf.for induction leaves with no index.assume, a pre-existing class unchanged by this decision). Box sup corners in bounds: kv physical32 262,142 -> last byte 37,044,076,239 (arena 37,044,092,928, margin 16,689 B); draft physical32 1,048,575 -> last byte 68,719,476,735 (arena 68,719,476,736, margin 1 B). Production's 12,288 stays admitted (deck points in_bounds both regions). The arena gate re-derives pass for the patched program (registry entry apu-kv-fp4b3-pair-assume-honest; the unpatched pair entry apu-kv-fp4b3-pair passes beside it, and the deployed program c8ab834b against this storage refuses STRIDE_MISMATCH [1024, 2048] vs [1104, 2048] - artifact gate-deployed-vs-pairstorage.json). THE STRIDE RECORD: fp4_pair_stride_consistent (WaveTheorem.Campaign.KvStorePaged, zero axioms, audited) proves P_w = P_r = 1104 reader-writer coherent over the fp4 pair region (planes 8, pool 4,194,304), witnessed by stride_agreement_consistent at (4194304, 8, 1104); the region's nondegeneracy is kvPairRegion_nondegenerate (witness (0, 1)). scripts/stride-agreement-check.py resolves (1104, 1104) to the pair region via REGION_OVERRIDES and cites the record; decision-replay.py's region leg accepts every region the adjudicator knows. RESIDUAL, STATED: (1) the bounds are honest at the deck's pools; a launch with pool below the deck's still over-promises, which no literal bound can track - closing it needs a symbolic bound tied to %pool, which the sweep records as symbolic and does not enumerate; (2) the 1,104 B row is not divisible by lane 256, so the three store kernels (g_ink_kv_prep_store, g_ink_kv_prep_store_lv, g_ink_sconv1_dyn_kv_prep_store) leave the proved launch-shape model (legal_in_model 5 -> 2 of 248 shapes) - the device still launches them; covering them is a follow-up obligation for whoever promotes the pair layout, not something this decision claims; (3) the density gain of the pair layout (8,832 vs 16,384 B/token) is unbanked at the fixed deck: the pool assume ceiling 4,194,304 is the program's own, and raising it is a separate decision. Artifacts under loom-optimized:tools/c2/apu-kv-fp4-parameter-space-20261209/ follow the campaign work/-dir convention (host-local, pinned by sha256 here); the patch script and the Lean theorems are commits of this repository. No nullable field is null: measured binds the post-patch sweep record."
+}

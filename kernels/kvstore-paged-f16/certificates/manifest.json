@@ -1,103 +1,735 @@
 {
-  "schema_version": 1,
-  "kernel_id": "kvstore-paged-f16",
-  "contract": {
-    "path": "contract.json",
-    "sha256": "2c9799e7d970360c20e45d0abe5cc1bcd397cb2645d8bd3a0b3d98ce097f4267"
-  },
-  "targets": [
-    {
-      "target": "gfx1201",
-      "wave_size": 32,
-      "artifact_sha256": "e3c86d3e9619c5622a489ae118f9afa4f9a4c6402aa42e5295f33a6046189fa7"
-    }
-  ],
-  "claims": [
-    {
-      "property": "address_equivalence",
-      "scope": "Nat model of @g_kv_offset/@g_kv_offset8 in 9bcdfe18..., page size 16, B in {2048,1024}, position < blocks*16, table injective on [0,blocks)",
-      "status": "proved_symbolic",
-      "theorem": "kvSlot_eq_pageAddress"
-    },
-    {
-      "property": "bounds_in_allocation",
-      "scope": "same model; table k*16+16 <= pool for k < blocks; plane < planes",
-      "status": "proved_symbolic",
-      "theorem": "kvSlot_lt"
-    },
-    {
-      "property": "byte_range_valid",
-      "scope": "same model; bytes + B <= planes*pool*B",
-      "status": "proved_symbolic",
-      "theorem": "kvBytes_lt"
-    },
-    {
-      "property": "race_freedom",
-      "scope": "straight-line address arithmetic only; the store body is not modelled",
-      "status": "unsupported"
-    },
-    {
-      "property": "numerical_bitwise",
-      "scope": "byte-level reading (ADR-017): the f16 store row's 1024 two-byte element ranges tile the 2048-byte row [kvBytes, kvBytes+2048) exactly once and the store's element index is the load's element index, element type opaque; the f16 RMSnorm/RoPE body and f16 value semantics are out of scope",
-      "status": "proved_symbolic",
-      "theorem": "f16Store_bytes"
-    }
-  ],
-  "evidence": [
-    {
-      "path": "spec.lean",
-      "sha256": "5948ef926c55b0a4f547aaf2bc11d737b82924025e35cdd75ef3d971cf25666b"
-    },
-    {
-      "path": "certificates/kernel.gfx1201.hsaco",
-      "sha256": "e3c86d3e9619c5622a489ae118f9afa4f9a4c6402aa42e5295f33a6046189fa7"
-    }
-  ],
-  "assumptions": [
-    "for the row r whose record is at origins[40*r], the map at its field-4 byte offset is injective on [0, blocks); distinct rows may share physical pages (prefix cache, fork, checkpoint) under the host refcount, and that cross-row aliasing is outside this model",
-    "table k * 16 + 16 <= pool for every k < blocks",
-    "position < blocks * 16 (the kernel's page < blocks bound)",
-    "the compiled code object is the one produced by loom-compile 0.3.0 from the pinned program",
-    "the transcription of the slice into kvSlot/kvBytes is review-trusted (line citations in spec.lean), not machine-checked by the Reader",
-    "the bound program file was regenerated in place on 2026-11-30 through the fixed split patcher (9bcdfe18... -> 102d4f7c...; inkling tools/c2/reproduce_program.sh): the g_kv_offset/g_kv_offset8 slice is byte-identical in both revisions, the changed lines being the split-geometry assume literals that sit outside the bound line ranges"
-  ],
-  "known_limitations": [
-    "source/layout scope only; the deterministic Loom importer does not exist, so this is not a claim about the deployed binary",
-    "the FP RMSnorm/RoPE/f16 store body is not modelled",
-    "i32/offset wraparound is not modelled (unbounded Nat)",
-    "task.json is an inert Reader draft; the source-extraction binding does not run the Reader",
-    "the page-map assumption is per row; a global map over all rows is not injective once rows share prefix pages",
-    "the Reader would refuse the P2 red flags (8 index.cast, 10 buffer.view, an i64 record, subgroup ids); they are recorded in NOTES.md, not closed",
-    "the draft task.json pins grid 1/block 256/4,096 cells; the production geometry is outside the Reader profile",
-    "the 1024-byte @g_kv_offset8 helper is absent from the live gfx12 program; the B=1024 fixture applies to the fp8kv program only (the 2048-byte helper is byte-identical on both)",
-    "the live production program is 13762314... (fp8kv, 4 rows x 196,608, T1 present); kernels/kvstore-paged-f16-live binds it, and the helper/entry slice and compiled object are byte-identical to this package's"
-  ],
-  "provenance": {
-    "origin": "Inkling-2-Mini deployed Loom program 9bcdfe18..., helpers @g_kv_offset and @g_kv_offset8",
-    "author": "WaveTheorem engine lane",
-    "license": "internal project; no public license declared for the deployed program"
-  },
-  "binding": {
-    "kind": "source-extraction",
-    "source": {
-      "program_path": "[project-home]/projects/inkling/tmp/reproduce/fullc2304/llm.fullc2304.loom",
-      "program_sha256": "102d4f7caeff8ff98796ca66784fd906d806d2fb0588edd5fb9281b46eb8dafe",
-      "line_ranges": [
-        [
-          10,
-          62
-        ],
-        [
-          40379,
-          40506
-        ]
-      ],
-      "slice_sha256": "122398d51ba8daa1ea58a61918b4d2bb05a49cded1bfbd12b6dfe4f4d8a2d9a1"
-    },
-    "proof": {
-      "path": "spec.lean",
-      "sha256": "5948ef926c55b0a4f547aaf2bc11d737b82924025e35cdd75ef3d971cf25666b",
-      "module": "WaveTheorem.Campaign.KvStorePaged"
-    }
+ "schema_version": 1,
+ "kernel_id": "kvstore-paged-f16",
+ "contract": {
+  "path": "contract.json",
+  "sha256": "85bab41a9ad1bcfd773306e976d509c463e115b6aea70861f9be76afa7b435da"
+ },
+ "targets": [
+  {
+   "target": "gfx1201",
+   "wave_size": 32,
+   "artifact_sha256": "e3c86d3e9619c5622a489ae118f9afa4f9a4c6402aa42e5295f33a6046189fa7"
   }
+ ],
+ "claims": [
+  {
+   "property": "address_equivalence",
+   "scope": {
+    "grid": {
+     "known": true,
+     "parametric": false,
+     "min": 1,
+     "max": 1
+    },
+    "block": {
+     "known": true,
+     "parametric": false,
+     "min": 256,
+     "max": 256
+    },
+    "warp": {
+     "known": true,
+     "parametric": false,
+     "min": 32,
+     "max": 32
+    },
+    "dtypes": {
+     "known": true,
+     "values": [
+      "float16",
+      "float32",
+      "int32"
+     ]
+    },
+    "aliasing": {
+     "known": true,
+     "values": [
+      "page_table_injective"
+     ]
+    },
+    "in_place": {
+     "known": true,
+     "values": [
+      false
+     ]
+    },
+    "parametric": [
+     {
+      "name": "blocks",
+      "axis": "other",
+      "min": 1,
+      "max": 65536
+     },
+     {
+      "name": "position",
+      "axis": "other",
+      "min": 0,
+      "max": 1048575
+     },
+     {
+      "name": "pool",
+      "axis": "other",
+      "min": 16,
+      "max": 2147483584
+     },
+     {
+      "name": "plane",
+      "axis": "other",
+      "min": 0,
+      "max": 1
+     },
+     {
+      "name": "element_bytes",
+      "axis": "other",
+      "one_of": [
+       1024,
+       2048
+      ]
+     }
+    ],
+    "note": "Nat model of @g_kv_offset/@g_kv_offset8 in 9bcdfe18..., page size 16, B in {2048,1024}, position < blocks*16, table injective on [0,blocks)"
+   },
+   "status": "proved_symbolic",
+   "theorem": "kvSlot_eq_pageAddress"
+  },
+  {
+   "property": "bounds_in_allocation",
+   "scope": {
+    "grid": {
+     "known": true,
+     "parametric": false,
+     "min": 1,
+     "max": 1
+    },
+    "block": {
+     "known": true,
+     "parametric": false,
+     "min": 256,
+     "max": 256
+    },
+    "warp": {
+     "known": true,
+     "parametric": false,
+     "min": 32,
+     "max": 32
+    },
+    "dtypes": {
+     "known": true,
+     "values": [
+      "float16",
+      "float32",
+      "int32"
+     ]
+    },
+    "aliasing": {
+     "known": true,
+     "values": [
+      "page_table_injective"
+     ]
+    },
+    "in_place": {
+     "known": true,
+     "values": [
+      false
+     ]
+    },
+    "parametric": [
+     {
+      "name": "blocks",
+      "axis": "other",
+      "min": 1,
+      "max": 65536
+     },
+     {
+      "name": "position",
+      "axis": "other",
+      "min": 0,
+      "max": 1048575
+     },
+     {
+      "name": "pool",
+      "axis": "other",
+      "min": 16,
+      "max": 2147483584
+     },
+     {
+      "name": "plane",
+      "axis": "other",
+      "min": 0,
+      "max": 1
+     },
+     {
+      "name": "element_bytes",
+      "axis": "other",
+      "one_of": [
+       1024,
+       2048
+      ]
+     }
+    ],
+    "note": "same model; table k*16+16 <= pool for k < blocks; plane < planes"
+   },
+   "status": "proved_symbolic",
+   "theorem": "kvSlot_lt"
+  },
+  {
+   "property": "byte_range_valid",
+   "scope": {
+    "grid": {
+     "known": true,
+     "parametric": false,
+     "min": 1,
+     "max": 1
+    },
+    "block": {
+     "known": true,
+     "parametric": false,
+     "min": 256,
+     "max": 256
+    },
+    "warp": {
+     "known": true,
+     "parametric": false,
+     "min": 32,
+     "max": 32
+    },
+    "dtypes": {
+     "known": true,
+     "values": [
+      "float16",
+      "float32",
+      "int32"
+     ]
+    },
+    "aliasing": {
+     "known": true,
+     "values": [
+      "page_table_injective"
+     ]
+    },
+    "in_place": {
+     "known": true,
+     "values": [
+      false
+     ]
+    },
+    "parametric": [
+     {
+      "name": "blocks",
+      "axis": "other",
+      "min": 1,
+      "max": 65536
+     },
+     {
+      "name": "position",
+      "axis": "other",
+      "min": 0,
+      "max": 1048575
+     },
+     {
+      "name": "pool",
+      "axis": "other",
+      "min": 16,
+      "max": 2147483584
+     },
+     {
+      "name": "plane",
+      "axis": "other",
+      "min": 0,
+      "max": 1
+     },
+     {
+      "name": "element_bytes",
+      "axis": "other",
+      "one_of": [
+       1024,
+       2048
+      ]
+     }
+    ],
+    "note": "same model; bytes + B <= planes*pool*B"
+   },
+   "status": "proved_symbolic",
+   "theorem": "kvBytes_lt"
+  },
+  {
+   "property": "race_freedom",
+   "scope": {
+    "grid": {
+     "known": true,
+     "parametric": false,
+     "min": 1,
+     "max": 1
+    },
+    "block": {
+     "known": true,
+     "parametric": false,
+     "min": 256,
+     "max": 256
+    },
+    "warp": {
+     "known": true,
+     "parametric": false,
+     "min": 32,
+     "max": 32
+    },
+    "dtypes": {
+     "known": true,
+     "values": [
+      "float16",
+      "float32",
+      "int32"
+     ]
+    },
+    "aliasing": {
+     "known": false
+    },
+    "in_place": {
+     "known": true,
+     "values": [
+      false
+     ]
+    },
+    "parametric": [
+     {
+      "name": "blocks",
+      "axis": "other",
+      "min": 1,
+      "max": 65536
+     },
+     {
+      "name": "position",
+      "axis": "other",
+      "min": 0,
+      "max": 1048575
+     },
+     {
+      "name": "pool",
+      "axis": "other",
+      "min": 16,
+      "max": 2147483584
+     },
+     {
+      "name": "plane",
+      "axis": "other",
+      "min": 0,
+      "max": 1
+     },
+     {
+      "name": "element_bytes",
+      "axis": "other",
+      "one_of": [
+       1024,
+       2048
+      ]
+     }
+    ],
+    "note": "straight-line address arithmetic only; the store body is not modelled"
+   },
+   "status": "unsupported"
+  },
+  {
+   "property": "numerical_bitwise",
+   "scope": {
+    "grid": {
+     "known": true,
+     "parametric": false,
+     "min": 1,
+     "max": 1
+    },
+    "block": {
+     "known": true,
+     "parametric": false,
+     "min": 256,
+     "max": 256
+    },
+    "warp": {
+     "known": true,
+     "parametric": false,
+     "min": 32,
+     "max": 32
+    },
+    "dtypes": {
+     "known": true,
+     "values": [
+      "float16"
+     ]
+    },
+    "aliasing": {
+     "known": true,
+     "values": [
+      "page_table_injective"
+     ]
+    },
+    "in_place": {
+     "known": true,
+     "values": [
+      false
+     ]
+    },
+    "parametric": [
+     {
+      "name": "blocks",
+      "axis": "other",
+      "min": 1,
+      "max": 65536
+     },
+     {
+      "name": "position",
+      "axis": "other",
+      "min": 0,
+      "max": 1048575
+     },
+     {
+      "name": "pool",
+      "axis": "other",
+      "min": 16,
+      "max": 2147483584
+     },
+     {
+      "name": "plane",
+      "axis": "other",
+      "min": 0,
+      "max": 1
+     },
+     {
+      "name": "element_bytes",
+      "axis": "other",
+      "one_of": [
+       1024,
+       2048
+      ]
+     }
+    ],
+    "note": "byte-level reading (ADR-017): the f16 store row's 1024 two-byte element ranges tile the 2048-byte row [kvBytes, kvBytes+2048) exactly once and the store's element index is the load's element index, element type opaque; the f16 RMSnorm/RoPE body and f16 value semantics are out of scope"
+   },
+   "status": "proved_symbolic",
+   "theorem": "f16Store_bytes"
+  },
+  {
+   "property": "stride_agreement",
+   "scope": {
+    "grid": {
+     "known": true,
+     "parametric": false,
+     "min": 1,
+     "max": 1
+    },
+    "block": {
+     "known": true,
+     "parametric": false,
+     "min": 256,
+     "max": 256
+    },
+    "warp": {
+     "known": true,
+     "parametric": false,
+     "min": 32,
+     "max": 32
+    },
+    "dtypes": {
+     "known": true,
+     "values": [
+      "float16",
+      "float32",
+      "int32"
+     ]
+    },
+    "aliasing": {
+     "known": true,
+     "values": [
+      "none"
+     ]
+    },
+    "in_place": {
+     "known": true,
+     "values": [
+      false
+     ]
+    },
+    "parametric": [
+     {
+      "name": "pool",
+      "axis": "other",
+      "min": 16,
+      "max": 2147483584
+     },
+     {
+      "name": "position_bytes_writer",
+      "axis": "other",
+      "one_of": [
+       1024,
+       2048
+      ]
+     },
+     {
+      "name": "position_bytes_reader",
+      "axis": "other",
+      "one_of": [
+       1024,
+       2048
+      ]
+     }
+    ],
+    "note": "stride_agreement_necessary: for any region (planes, pool) with strideRegionNondegenerate, reader-writer byte coherence (strideCoherent: (plane*pool+slot)*P_r + intra = (plane*pool+slot)*P_w + intra at every addressable (plane, slot, intra)) forces P_w = P_r. The lemma is quantified over all Nat strides and regions (planes is not bound here and is left out of the parametric list per the schema's rule); the pool bounds and the one_of stride values record the support domain this package adjudicates: the deployed constants and the f16 variant's 2048. Launch geometry is recorded by package convention; the lemma is launch-independent Nat arithmetic. Checker: scripts/stride-agreement-check.py."
+   },
+   "status": "proved_symbolic",
+   "theorem": "stride_agreement_necessary"
+  },
+  {
+   "property": "stride_agreement_deployed_pair",
+   "scope": {
+    "grid": {
+     "known": true,
+     "parametric": false,
+     "min": 1,
+     "max": 1
+    },
+    "block": {
+     "known": true,
+     "parametric": false,
+     "min": 256,
+     "max": 256
+    },
+    "warp": {
+     "known": true,
+     "parametric": false,
+     "min": 32,
+     "max": 32
+    },
+    "dtypes": {
+     "known": true,
+     "values": [
+      "float16",
+      "float32",
+      "int32"
+     ]
+    },
+    "aliasing": {
+     "known": true,
+     "values": [
+      "none"
+     ]
+    },
+    "in_place": {
+     "known": true,
+     "values": [
+      false
+     ]
+    },
+    "parametric": [],
+    "note": "deployed_stride_pair_consistent: concrete instantiation - at the deployed region (planes 16, pool 4,194,304) the pair P_w = P_r = 1024 is reader-writer coherent, witnessed by stride_agreement_consistent. All constants instantiated, so the parametric list is empty; launch geometry is recorded by package convention (the lemma is launch-independent)."
+   },
+   "status": "proved_symbolic",
+   "theorem": "deployed_stride_pair_consistent"
+  },
+  {
+   "property": "stride_agreement_split_refuted_f16_arena",
+   "scope": {
+    "grid": {
+     "known": false
+    },
+    "block": {
+     "known": false
+    },
+    "warp": {
+     "known": false
+    },
+    "dtypes": {
+     "known": false
+    },
+    "aliasing": {
+     "known": false
+    },
+    "in_place": {
+     "known": false
+    },
+    "parametric": [],
+    "note": "f16_arena_split_refuted: concrete instantiation - the conjunction P_w = 1024, P_r = 2048 and strideCoherent 4194304 16 P_w P_r is unsatisfiable (Lean-checked; the constant clash 2048 = 1024 closes by omega at the addressable row (0, 1)). Subject: the 2026-12-06 f16 arena variant (loom-optimized:tools/c2/apu-f16-arena-20261206, ours_f16.llm 8b470204..., AGENTS trap 46), NOT this package's pinned program - a program-level layout property, hence no launch geometry is stated. The same refutation holds for every page table in the kvBytes form (kvBytes_f16_split_refuted). Checker: scripts/stride-agreement-check.py."
+   },
+   "status": "refuted",
+   "theorem": "f16_arena_split_refuted"
+  },
+  {
+   "property": "kv_read_agreement",
+   "scope": {
+    "grid": {
+     "known": true,
+     "parametric": false,
+     "min": 1,
+     "max": 1
+    },
+    "block": {
+     "known": true,
+     "parametric": false,
+     "min": 256,
+     "max": 256
+    },
+    "warp": {
+     "known": true,
+     "parametric": false,
+     "min": 32,
+     "max": 32
+    },
+    "dtypes": {
+     "known": true,
+     "values": [
+      "float16",
+      "float32",
+      "int32"
+     ]
+    },
+    "aliasing": {
+     "known": true,
+     "values": [
+      "none"
+     ]
+    },
+    "in_place": {
+     "known": true,
+     "values": [
+      false
+     ]
+    },
+    "parametric": [
+     {
+      "name": "pool",
+      "axis": "other",
+      "min": 16,
+      "max": 2147483584
+     },
+     {
+      "name": "position_bytes_writer",
+      "axis": "other",
+      "one_of": [
+       1024,
+       2048
+      ]
+     },
+     {
+      "name": "position_bytes_reader",
+      "axis": "other",
+      "one_of": [
+       1024,
+       2048
+      ]
+     }
+    ],
+    "note": "read-side address agreement (ADR-018's surviving work; bound by ADR-019): the writer's and the reader's address functions over a page table agree at every (plane, position) iff their row-bytes parameters are equal - kv_agree_iff, parametric in table/pageSize/pool/Bw/Br under 0 < pool; instantiated at the deployed constants (deployed_kv_agree_iff; the (1024,1024) record deployed_fp8_pair_agrees; the 2026-12-06 f16 split refuted by deployed_split_refuted). The theorem is element-type-agnostic address arithmetic over Nat; the dtype set records the package's buffers, not a theorem constraint. NOT covered: the e4m3/fp8 decode and every value-level claim; the kernel bodies and their index.assume ranges; the page-table contents and the host invariant; cross-lane anything; the i32/offset widths; the storage declaration's geometry and the arena billing. Launch geometry is recorded by package convention; the lemma is launch-independent Nat arithmetic. The theorem lives in the pinned verifier tree (module Lark.KvReadAgree, Lean 4.19); proof.sha256 pins its source; checker: scripts/kvread-agree-check.py (gate section kvread-agree)."
+   },
+   "status": "proved_symbolic",
+   "theorem": "kv_agree_iff",
+   "proof": {
+    "tree": "lark-verifier",
+    "module": "Lark.KvReadAgree",
+    "source": "lean/Lark/KvReadAgree.lean",
+    "sha256": "104fc2beb9a26979310cdcbd2195895072b64ff1fdbe5827b725e0f7c480bbb3"
+   }
+  },
+  {
+   "property": "stride_agreement_fp4_pair",
+   "scope": {
+    "grid": {
+     "known": true,
+     "parametric": false,
+     "min": 1,
+     "max": 1
+    },
+    "block": {
+     "known": true,
+     "parametric": false,
+     "min": 256,
+     "max": 256
+    },
+    "warp": {
+     "known": true,
+     "parametric": false,
+     "min": 32,
+     "max": 32
+    },
+    "dtypes": {
+     "known": true,
+     "values": [
+      "float16",
+      "float32",
+      "int32"
+     ]
+    },
+    "aliasing": {
+     "known": true,
+     "values": [
+      "none"
+     ]
+    },
+    "in_place": {
+     "known": true,
+     "values": [
+      false
+     ]
+    },
+    "parametric": [],
+    "note": "fp4_pair_stride_consistent: concrete instantiation - at the fp4 pair region (planes 8, pool 4,194,304, 1,104 B records; storage.f4e2m1-pair.loom) the pair P_w = P_r = 1104 is reader-writer coherent, witnessed by stride_agreement_consistent at (4194304, 8, 1104); the region's nondegeneracy is kvPairRegion_nondegenerate. All constants instantiated, so the parametric list is empty; launch geometry is recorded by package convention (the lemma is launch-independent Nat arithmetic). Subject: the 2026-12-09 fp4 pair layout (decision 2026-12-09-fp4-parameter-space), NOT this package's pinned program - a program-level layout property, hence no launch geometry is stated beyond the convention. Checker: scripts/stride-agreement-check.py."
+   },
+   "status": "proved_symbolic",
+   "theorem": "fp4_pair_stride_consistent"
+  }
+ ],
+ "evidence": [
+  {
+   "path": "spec.lean",
+   "sha256": "61266488828aa777c462b3b84d1de0aa8d54b493a6b29b6e99f49e476d51cf06"
+  },
+  {
+   "path": "certificates/kernel.gfx1201.hsaco",
+   "sha256": "e3c86d3e9619c5622a489ae118f9afa4f9a4c6402aa42e5295f33a6046189fa7"
+  }
+ ],
+ "assumptions": [
+  "for the row r whose record is at origins[40*r], the map at its field-4 byte offset is injective on [0, blocks); distinct rows may share physical pages (prefix cache, fork, checkpoint) under the host refcount, and that cross-row aliasing is outside this model",
+  "table k * 16 + 16 <= pool for every k < blocks",
+  "position < blocks * 16 (the kernel's page < blocks bound)",
+  "the compiled code object is the one produced by loom-compile 0.3.0 from the pinned program",
+  "the transcription of the slice into kvSlot/kvBytes is review-trusted (line citations in spec.lean), not machine-checked by the Reader",
+  "the bound program file was regenerated in place on 2026-11-30 through the fixed split patcher (9bcdfe18... -> 102d4f7c...; inkling tools/c2/reproduce_program.sh): the g_kv_offset/g_kv_offset8 slice is byte-identical in both revisions, the changed lines being the split-geometry assume literals that sit outside the bound line ranges"
+ ],
+ "known_limitations": [
+  "source/layout scope only; the deterministic Loom importer does not exist, so this is not a claim about the deployed binary",
+  "the FP RMSnorm/RoPE/f16 store body is not modelled",
+  "i32/offset wraparound is not modelled (unbounded Nat)",
+  "task.json is an inert Reader draft; the source-extraction binding does not run the Reader",
+  "the page-map assumption is per row; a global map over all rows is not injective once rows share prefix pages",
+  "the Reader would refuse the P2 red flags (8 index.cast, 10 buffer.view, an i64 record, subgroup ids); they are recorded in NOTES.md, not closed",
+  "the draft task.json pins grid 1/block 256/4,096 cells; the production geometry is outside the Reader profile",
+  "the 1024-byte @g_kv_offset8 helper is absent from the live gfx12 program; the B=1024 fixture applies to the fp8kv program only (the 2048-byte helper is byte-identical on both)",
+  "the live production program is 13762314... (fp8kv, 4 rows x 196,608, T1 present); kernels/kvstore-paged-f16-live binds it, and the helper/entry slice and compiled object are byte-identical to this package's"
+ ],
+ "provenance": {
+  "origin": "Inkling-2-Mini deployed Loom program 9bcdfe18..., helpers @g_kv_offset and @g_kv_offset8",
+  "author": "WaveTheorem engine lane",
+  "license": "internal project; no public license declared for the deployed program"
+ },
+ "binding": {
+  "kind": "source-extraction",
+  "source": {
+   "program_path": "[project-home]/projects/inkling/tmp/reproduce/fullc2304/llm.fullc2304.loom",
+   "program_sha256": "102d4f7caeff8ff98796ca66784fd906d806d2fb0588edd5fb9281b46eb8dafe",
+   "line_ranges": [
+    [
+     10,
+     62
+    ],
+    [
+     40379,
+     40506
+    ]
+   ],
+   "slice_sha256": "122398d51ba8daa1ea58a61918b4d2bb05a49cded1bfbd12b6dfe4f4d8a2d9a1"
+  },
+  "proof": {
+   "path": "spec.lean",
+   "sha256": "61266488828aa777c462b3b84d1de0aa8d54b493a6b29b6e99f49e476d51cf06",
+   "module": "WaveTheorem.Campaign.KvStorePaged"
+  }
+ }
 }

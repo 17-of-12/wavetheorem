@@ -1,3 +1,8 @@
+---
+status: reference
+owner: programme
+---
+
 # What the November 2026 mathematics wave changes for us — and what it does not
 
 Source: `[project-home]/projects/new-maths` (created 2026-11-27), read in full: README, TODO, HANDOFF, the scout report,
@@ -62,6 +67,37 @@ not exist in our trees, and its audit script is not safe to run on a live host a
 - **Integer multiplication**: the constants are astronomically large; nothing we run multiplies big integers.
 - **Strongly polynomial LP**: we solve no LPs.
 - **VP != VNP**: an algebraic-circuit separation with no bearing on a gfx1201 kernel.
+- **Fewer-multiplication schemes (flip graphs, arXiv:2612.03901)**: ruled out as a *runtime* lever and
+  adopted as a *verification corpus*. The arithmetic argument is now shape-level, not share-level:
+  every multiply-heavy operator we run is a **diagonal bilinear form** — `vector.dot4i` in the MoE
+  q8 GEMMs, `vector.dotf` 4-wide plus a lane reduce in the attention score, scalar-times-vector in
+  PV — and a diagonal form has rank equal to its multiply count, so it is *already minimal*. No
+  scheme can improve an operator whose rank equals its multiplication count. The corpus cannot help
+  even in principle: its smallest stated order is 4, i.e. every scheme multiplies **at least three
+  inputs**, and we have no such operator. Baselines, stated exactly (they differ): the `abc mod x^4`
+  scheme is 14 terms against a **naive one-step 20** (the file's own header) and against **16 for the
+  best two-input-at-a-time method** (the abstract) — so the saving is 30 % or 12.5 % depending on the
+  baseline, which is why the share argument never mattered. For scale, our step at 191,996 tokens
+  measures 45.9 ms with 68.5 GB/s of KV movement and 126.7 GB/s of total step movement against a
+  256 GB/s LPDDR5X-8000 spec and a 205–230 GB/s measured band
+  (`loom-optimized:tools/c2/apu-scaling-20261203/REPORT.md`), and concurrency efficiency 0.87–0.99 —
+  so the step is not multiply-bound and not bandwidth-saturated. What transfers is the corpus: 66
+  machine-checkable schemes (their checker passes 66/66 here; it checks correctness, **not** term-count
+  minimality — the "4 proven optimal" figure is a paper claim with no optimality field in the files),
+  which are fixtures for stating and checking algebraic identities in Lean, a shape our kernel proofs
+  do not exercise.
+- **Constant-multiplier search (arXiv:2612.02080)**: ruled out of the compiler by theorem, not by
+  measurement. CMM, MCM, PMCM, PCMM and fixed-topology MCM are all NP-complete, with hardness
+  already at three non-zero targets, while the two-non-zero fragment is polynomial. So: do not build
+  a shift-add/constant-matrix optimiser and expect it to complete; if a constant-multiplier question
+  ever becomes binding, the decidable fragment is the two-non-zero case and everything else needs a
+  heuristic with a stated bound. (Its transferable asset is that boundary, not an implementation.)
+  This is the right paper for our short convolutions, not the flip-graph one: `y = x + Σ w_j·x_{t-j}`
+  is linear in one variable with launch-time constant weights, i.e. a constant-multiplier problem.
+  Its size is small — the whole norm/conv family's only measured figure is a family-level fusion
+  delta of 0.24 ms/step (`inkling:kernel-autotune/RESULTS.md` §31), and the K/V store path
+  (`g_ink_sconv1_dyn_kv_prep_store`) means 76.45 ms across a 9,032-launch run, which is a store, not
+  a convolution.
 - **The dequantisation algorithms themselves**: the transferable asset is the bound, not the code.
 - **`docs/05` ops exposure**: nothing weakens a key or a cipher; the Dirichlet-GRH-versus-ERH question behind Bach's
   bound is unresolved and nothing we run depends on it.

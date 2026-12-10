@@ -1,3 +1,8 @@
+---
+status: reference
+owner: proofs
+---
+
 # 09 — Loom Reader spec (v0) for the pinned LARK implementation
 
 **Owner of this task:** the `implement` subagent. **Reviewer:** `qwen-reviewer`.

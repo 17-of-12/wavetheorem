@@ -1,3 +1,8 @@
+---
+status: normative
+owner: proofs
+---
+
 # 14 — Kernel intake: the pipeline a manually written kernel must pass
 
 **What this is:** the gate between "a kernel someone wrote" and "a proof
@@ -76,7 +81,17 @@ Intake then, in order and fail-closed:
    map with the element type opaque. A value-preservation reading of
    `numerical_bitwise` (f16/fp value semantics) is still a machine property
    and still needs a Reader/certificate - the claim's `scope` field must say
-   which reading it is. Every other obligation is a machine property
+   which reading it is. The allowlist also carries the three
+   **stride-agreement records** (added 2026-12-07, the first adjudicated
+   decision against the f16 layout split, AGENTS trap 46):
+   `stride_agreement`, `stride_agreement_deployed_pair`,
+   `stride_agreement_split_refuted_f16_arena`. They are static address
+   arithmetic - reader/writer per-position stride agreement is the necessary
+   condition for a coherent layout - proved in the byte-identical proof file,
+   each with a Challenge twin and a theorem name in that file; the refuted
+   record is a Lean-checked statement, adjudicated by
+   `scripts/stride-agreement-check.py`. Every other obligation is a machine
+   property
    (`race_freedom`, `preserves_outside`, `unique_writer`, `coverage_exactly_once`,
    `barrier_convergence`, `tail_mask_correct`, `numerical_error_bound`) and
    needs a Reader/certificate. The allowlist is deliberate: `property` is
@@ -212,7 +227,8 @@ Nothing is dropped, nothing is approximated.
   covers, with matching hashes.
 * **A machine obligation on a source-extraction binding.** A digest-bound
   slice can support `address_equivalence`, `bounds_in_allocation`,
-  `byte_range_valid` and `no_address_wrap`; every other obligation — including
+  `byte_range_valid`, `no_address_wrap` and the `stride_agreement*` records
+  (2026-12-07); every other obligation — including
   `race_freedom`, `preserves_outside`, `unique_writer`, `numerical_bitwise`,
   `coverage_exactly_once`, `barrier_convergence`, `tail_mask_correct` and
   `numerical_error_bound` — needs a Reader/certificate. The gate refuses an

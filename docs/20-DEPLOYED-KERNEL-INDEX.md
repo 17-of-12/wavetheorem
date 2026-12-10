@@ -1,4 +1,18 @@
-# Deployed kernel index — live program (sha256 `113c95b7adade76d30b68366caa995cc6cb3f1c80c0caeb0553ffc9cc4238224`)
+---
+status: reference
+owner: engine
+---
+
+# Deployed kernel index — [gpu-host] live program (sha256 `113c95b7adade76d30b68366caa995cc6cb3f1c80c0caeb0553ffc9cc4238224`)
+
+> **Scope (added 2026-12-07): this doc indexes [gpu-host]'s program only.** The structure is
+> one index per host + program: the APU ([strix-host]) runs a different program, arm B
+> `c8ab834b…` (docs/34 row 17, deployed 2026-12-07 10:51 UTC), and has its own index:
+> **`docs/51-DEPLOYED-KERNEL-INDEX-APU.md`** (248 defs / 199 launched / 9,093 launch sites,
+> vs this doc's 164 / 157 / 8,239). Do not merge tables across hosts: this table's
+> `launches` column is a live denominator parsed by `docs/43` §7.1's awk and by
+> `scripts/refusal-census.py --docs20`, and line numbers here are invalid for the APU
+> program.
 
 Regenerated 2026-11-28 from `inkling/tmp/reproduce/live/llm.loom` (local copy, sha256-verified
 against [gpu-host]'s `/opt/loom/Inkling-2-Mini-fp8kv/program/llm.loom` the same day). The deployed

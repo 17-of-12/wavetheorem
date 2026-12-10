@@ -1,0 +1,45 @@
+{
+ "kernel_id": "kvstore-paged-f16",
+ "source": "NOT_COVERED probe for kernels/kvstore-paged-f16/certificates/manifest.json claim kv_read_agreement: an e4m3 value-level shape. The bound theorem's own module scope section names 'the e4m3/fp8 decode and every value-level claim' as NOT covered (Lark.KvReadAgree, ## Scope), so an invocation exhibiting e4m3fn lies outside the claim's stated dtype set and must be refused - the refusal is the evidence that the scope strings bite.",
+ "target": "gfx1201",
+ "scope": {
+  "grid": {
+   "known": true,
+   "parametric": false,
+   "min": 1,
+   "max": 1
+  },
+  "block": {
+   "known": true,
+   "parametric": false,
+   "min": 256,
+   "max": 256
+  },
+  "warp": {
+   "known": true,
+   "parametric": false,
+   "min": 32,
+   "max": 32
+  },
+  "dtypes": {
+   "known": true,
+   "values": [
+    "e4m3fn"
+   ]
+  },
+  "aliasing": {
+   "known": true,
+   "values": [
+    "none"
+   ]
+  },
+  "in_place": {
+   "known": true,
+   "values": [
+    false
+   ]
+  },
+  "parametric": [],
+  "note": "the same convention shape as the COVERED record, except the dtype: e4m3fn, a value-level element type the bound theorem's scope excludes. Expected verdict NOT_COVERED on dtypes."
+ }
+}

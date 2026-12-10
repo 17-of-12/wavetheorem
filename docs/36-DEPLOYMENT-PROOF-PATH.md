@@ -1,3 +1,8 @@
+---
+status: reference
+owner: engine
+---
+
 # 36 — Deployment proof path: from certified shapes to a deployed kernel
 
 2026-11-28. Design + measurement, no proofs, no Reader change.

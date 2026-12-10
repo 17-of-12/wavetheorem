@@ -82,10 +82,64 @@ SOURCE_EXTRACTION_OBLIGATIONS = {
     "byte_range_valid",
     "no_address_wrap",
     "numerical_bitwise",
+    # Stride-agreement records (added 2026-12-07, docs/14 rule 5, docs/50 item 7):
+    # static address arithmetic proved in the byte-identical proof file
+    # (WaveTheorem.Campaign.KvStorePaged, stride-agreement section) - the same
+    # class as the five above, not machine obligations. Each record carries a
+    # Challenge twin (challenge comparator), a theorem name in the proof file
+    # (rule 6) and hash-bound evidence; the refutation is a Lean-checked
+    # statement, not a script assertion (scripts/stride-agreement-check.py).
+    "stride_agreement",
+    "stride_agreement_deployed_pair",
+    "stride_agreement_split_refuted_f16_arena",
+    # stride_agreement_fp4_pair added 2026-12-09 (decision
+    # 2026-12-09-fp4-parameter-space): the fp4 pair layout's concrete record
+    # (1104, 1104) coherent over the pair region (planes 8, pool 4,194,304) -
+    # same class: static address arithmetic proved in the byte-identical proof
+    # file (WaveTheorem.Campaign.KvStorePaged, stride-agreement section).
+    "stride_agreement_fp4_pair",
 }
+# ADR-019: a claim whose theorem lives in the pinned verifier tree carries a
+# per-claim proof override (schemas/kernel-package.schema.json claim.proof) and
+# is bound by the verifier-tree pin, not by this package's source-extraction
+# slice: the challenge comparator validates the override and routes the claim
+# (docs/32 section 9), scripts/kvread-agree-check.py carries the substance
+# (gate section kvread-agree). The binding stage routes such claims out of the
+# allowlist/declaration checks below - after validating the override's shape,
+# so a malformed override is a named refusal and never a silent exclusion.
 ASSERTING_STATUSES = {"proved_symbolic", "proved_concrete", "tested"}
 BINDING_ASSERTING_STATUSES = ASSERTING_STATUSES | {"refuted"}
 PROGRAM_SIZE_CAP = 256 * 1024 * 1024
+
+# The shape of a claim-level proof override (ADR-019; mirrors
+# schemas/kernel-package.schema.json claim.proof and challenge.py
+# _validate_verifier_override). Returns None when the override is well-formed,
+# else a named defect string. The binding stage calls this before routing a
+# verifier-tree claim out of the source-extraction checks: a malformed override
+# is a refusal, never a silent exclusion.
+VERIFIER_TREE = "lark-verifier"
+VERIFIER_OVERRIDE_KEYS = {"tree", "module", "source", "sha256"}
+_VERIFIER_SHA256_RE = re.compile(r"[0-9a-f]{64}")
+
+
+def _verifier_override_defect(prop, proof):
+    if not isinstance(proof, dict):
+        return f"claim {prop!r}: proof override must be an object"
+    unknown = set(proof) - VERIFIER_OVERRIDE_KEYS
+    if unknown:
+        return f"claim {prop!r}: proof override has unknown key(s) {sorted(unknown)}"
+    missing = VERIFIER_OVERRIDE_KEYS - set(proof)
+    if missing:
+        return f"claim {prop!r}: proof override is missing {sorted(missing)}"
+    if proof["tree"] != VERIFIER_TREE:
+        return f"claim {prop!r}: proof.tree {proof['tree']!r} is not {VERIFIER_TREE!r}"
+    for k in ("module", "source"):
+        v = proof[k]
+        if not isinstance(v, str) or not v:
+            return f"claim {prop!r}: proof.{k} must be a non-empty string"
+    if not isinstance(proof["sha256"], str) or not _VERIFIER_SHA256_RE.fullmatch(proof["sha256"]):
+        return f"claim {prop!r}: proof.sha256 must be 64 hex characters"
+    return None
 
 # The nearest supported path for every non-Loom input.
 NEAREST_PATH = (
@@ -702,6 +756,12 @@ def _check_binding(
         status = c.get("status")
         prop = c.get("property")
         if status not in BINDING_ASSERTING_STATUSES:
+            continue
+        claim_proof = c.get("proof")
+        if claim_proof is not None:
+            defect = _verifier_override_defect(prop, claim_proof)
+            if defect:
+                return refuse("source-binding", defect)
             continue
         if prop not in SOURCE_EXTRACTION_OBLIGATIONS:
             return refuse(
