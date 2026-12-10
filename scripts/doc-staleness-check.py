@@ -87,7 +87,15 @@ if os.path.isfile(ALLOW):
         if not p or not reason.strip():
             print(f"doc-staleness FAIL [parse] {ALLOW_REL}:{i}: empty path or reason")
             sys.exit(2)
-        if any(c in p for c in "*?[]") or p.endswith("/"):
+        # A scrubbed placeholder is a literal directory name in the published export:
+        # `[agent-config]/models.json` becomes `~/[agent-config]/models.json`, and the brackets
+        # are not a glob. Everything else about the rule stands: no `*`, no `?`, no bare
+        # bracket pattern outside a placeholder, no directory.
+        _placeholders = re.findall(r"\[[a-z0-9-]+\]", p)
+        _p_stripped = p
+        for _ph in _placeholders:
+            _p_stripped = _p_stripped.replace(_ph, "")
+        if any(c in _p_stripped for c in "*?[]") or p.endswith("/"):
             print(f"doc-staleness FAIL [parse] {ALLOW_REL}:{i}: "
                   f"exemptions must be a single path, not a glob or directory: {p}")
             sys.exit(2)
