@@ -63,6 +63,12 @@ jobs:
           path: research-gate
 
       - name: Committed registries match their sources
+        # PYTHONPATH is required: update_gate.py's token-coverage layer imports
+        # research_gate, and without it the script exits 3 (SKIP) by design -- a
+        # skip, not a pass. Run bare, that exit code failed this job on every
+        # publish since the layer landed (caught on the first publish, 2026-12-09).
+        env:
+          PYTHONPATH: research-gate
         run: python3 gate/update_gate.py --check
 
       - name: Gate (schema, provenance, measurements, claims, rendering)
