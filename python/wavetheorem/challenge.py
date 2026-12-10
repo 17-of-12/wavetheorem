@@ -769,6 +769,16 @@ def run(packages: list[Path]) -> int:
     n_fail = sum(1 for r in results if r.status == "FAIL")
     print(f"\n{len(results)} package(s): {n_pass} matched, {n_np} not proved, {n_fail} failed")
     if infra:
+        # Exit 3 means "the environment cannot decide this", and the gate that reads it now
+        # requires the reason to be NAMED on stdout (scripts/cpu-only-check.sh, SKIP_MARKER_RE).
+        # A bare exit 3 is indistinguishable from a tool that crashed on a missing dependency,
+        # which is the failure mode docs/50 row 98 exists to stop -- and this section hit it the
+        # first time the rule was enforced (2026-12-10, the published export, where the verifier
+        # tree is absent by design).
+        named = sorted({r.code for r in results if r.code in
+                        ("LEAN_MISSING", "LEAN_TIMEOUT", "BUILD_FAILED", "LARK_TREE_MISSING")})
+        print(f"CHALLENGE SKIP: {', '.join(named) or 'infra'} -- the comparison needs a component "
+              "this tree does not carry (see the FAIL lines above for which package and why)")
         return EXIT_INFRA
     return EXIT_CHECK if n_fail else EXIT_OK
 
