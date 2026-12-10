@@ -154,6 +154,23 @@ class TestInvocationVerdicts(unittest.TestCase):
         self.assertIn("dtypes", dims)
 
 
+def _verifier_tree():
+    """The pinned verifier checkout, or None. Both legs of this file need it: the checker
+    skips on its absence (exit 3, by design) and the selftest's module-backed controls
+    cannot fire without it. A published export and a fresh `git worktree` both lack it --
+    tmp/lark and third_party/lark are not in the index -- so the tests skip by name instead
+    of failing a tree that was never asked to carry it (docs/50 row 91)."""
+    for rel in ("third_party/lark", "tmp/lark"):
+        p = ROOT / rel
+        if p.is_dir():
+            return p
+    return None
+
+
+_VERIFIER = _verifier_tree()
+
+
+@unittest.skipUnless(_VERIFIER, "no pinned verifier checkout (third_party/lark, tmp/lark)")
 class TestCheckerSelftest(unittest.TestCase):
     def test_selftest_passes_and_every_control_fires(self):
         proc = subprocess.run(
@@ -166,7 +183,8 @@ class TestCheckerSelftest(unittest.TestCase):
             self.assertIn(code, proc.stdout, f"control {code} did not fire")
 
 
-@unittest.skipUnless(_lean_on_path(), "lean not on PATH (gate section kvread-agree runs it)")
+@unittest.skipUnless(_lean_on_path() and _VERIFIER,
+                     "lean not on PATH, or no pinned verifier checkout")
 class TestLeanLegs(unittest.TestCase):
     def test_full_check_passes_on_both_claims(self):
         proc = subprocess.run(
