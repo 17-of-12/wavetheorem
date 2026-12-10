@@ -3070,6 +3070,8 @@ def run_selftest(program_path: Optional[str], registry_path: str, stream=sys.std
             _inline_storage(1024, 1, 2),
             Deck(rows=1, context=32, memory_bytes=2048, pools={"kv": 2},
                  source="selftest"), "OUT_OF_BOUNDS")
+        failures = 0
+        skipped_pairs = 0
         print("SYNTHETIC CASES", file=stream)
         for name, expect, got in cases:
             ok = expect == got
@@ -3090,6 +3092,20 @@ def run_selftest(program_path: Optional[str], registry_path: str, stream=sys.std
             else:
                 for entry in data.get("pairs", []):
                     label = "pair:%s" % entry["name"]
+                    # A registry entry whose artefacts are not in THIS tree cannot be checked
+                    # here. That is a skip with a named reason, never a pass and never a
+                    # refusal: the published export carries the registry but not the measurement
+                    # trees it points at, and the first publish recorded all eleven pairs as
+                    # UNPARSABLE_STORAGE -- a red gate for a check that never had its inputs.
+                    missing = [q for q in (entry.get("program"), entry.get("storage"))
+                               if q and not os.path.isfile(str(q))]
+                    if missing:
+                        print("  %-6s %-44s %s" % ("SKIP", label,
+                                                   "artefact not in this tree: %s"
+                                                   % os.path.basename(str(missing[0]))),
+                              file=stream)
+                        skipped_pairs += 1
+                        continue
                     try:
                         rec = check_pair(str(entry["program"]), entry.get("storage"),
                                          registry_path)
@@ -3110,14 +3126,21 @@ def run_selftest(program_path: Optional[str], registry_path: str, stream=sys.std
         if os.path.isfile(registry_path):
             broken = os.path.join(tmp, "broken-registry.json")
             data = json.loads(open(registry_path, encoding="utf-8").read())
-            data["pairs"][0]["program_sha256"] = "0" * 64
-            with open(broken, "w", encoding="utf-8") as fh:
+            idx = next((i for i, e in enumerate(data.get("pairs", []))
+                        if os.path.isfile(str(e.get("program", "")))
+                        and os.path.isfile(str(e.get("storage", "")))), None)
+            if idx is None:
+                print("  %-6s sha-drift: no registered pair's artefacts are in this tree"
+                      % "SKIP", file=stream)
+            else:
+              data["pairs"][idx]["program_sha256"] = "0" * 64
+              with open(broken, "w", encoding="utf-8") as fh:
                 json.dump(data, fh)
-            try:
-                check_pair(str(data["pairs"][0]["program"]), registry_path=broken)
+              try:
+                check_pair(str(data["pairs"][idx]["program"]), registry_path=broken)
                 print("  FAIL   sha-drift: expected UNPARSABLE_PAIR, got pass", file=stream)
                 failures += 1
-            except Refusal as exc:
+              except Refusal as exc:
                 ok = exc.code == "UNPARSABLE_PAIR"
                 if not ok:
                     failures += 1
