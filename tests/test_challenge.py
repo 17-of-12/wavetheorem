@@ -23,6 +23,8 @@ import time
 import unittest
 from pathlib import Path
 
+import skipdeps  # tests/: shared absence predicates (docs/50 row 91)
+
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "python" / "wavetheorem" / "cli.py"
 KVSTORE_PKG = ROOT / "kernels" / "kvstore-paged-f16"
@@ -190,6 +192,13 @@ class ChallengeComparatorTest(unittest.TestCase):
     def tearDownClass(cls):
         _rmtree_verified(SCRATCH)
 
+    # The kvstore-paged-f16 package asserts the kv_read_agreement claim with a
+    # lark-verifier proof override: without the pinned verifier checkout the
+    # comparator reports LARK_TREE_MISSING and exits 3 (EXIT_INFRA, its own skip
+    # contract) instead of the 1 these tests assert, so they skip by name where
+    # the checkout is absent (a published export / fresh worktree) and run where
+    # it is (the development tree).
+    @skipdeps.skip_unless_verifier_checkout()
     def test_10_sabotage_suite(self):
         rc, out = _comparator(*self.dirs.values())
         self.assertEqual(rc, 1, out)
@@ -214,11 +223,13 @@ class ChallengeComparatorTest(unittest.TestCase):
         self.assertIn("proved:", out)
         self.assertIn("challenge:", out)
 
+    @skipdeps.skip_unless_verifier_checkout()
     def test_20_missing_challenge_file(self):
         rc, out = _comparator(self.dirs["no-challenge"])
         self.assertEqual(rc, 1, out)
         self.assertEqual(_status("no-challenge", out), ("FAIL", "CHALLENGE_FILE_MISSING"), out)
 
+    @skipdeps.skip_unless_verifier_checkout()
     def test_30_impure_challenge_rejected(self):
         # A challenge must be a statement: a `theorem` with a proof body is
         # refused at the source scan, before Lean is even invoked.
@@ -235,6 +246,8 @@ class ChallengeComparatorTest(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertEqual(_status("impure", out), ("FAIL", "CHALLENGE_NOT_PURE"), out)
 
+    # test_40 needs no verifier checkout: the q3 package's claims are all
+    # not_attempted, so the comparator never resolves the lark tree for it.
     def test_40_not_proved_package_records_not_fails(self):
         # A package whose claims are all not_attempted has nothing to compare:
         # the comparator records that and does not fail (docs/32 §5).

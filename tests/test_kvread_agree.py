@@ -37,6 +37,8 @@ import sys
 import unittest
 from pathlib import Path
 
+import skipdeps  # tests/: shared absence predicates (docs/50 row 91)
+
 ROOT = Path(__file__).resolve().parents[1]
 CHECKER = ROOT / "scripts" / "kvread-agree-check.py"
 F16_PKG = ROOT / "kernels" / "kvstore-paged-f16"
@@ -113,6 +115,11 @@ class TestDiscovery(unittest.TestCase):
             self.assertIn(want, got)
 
 
+# The comparator routes the claim only when it can read the verifier module it is
+# pinned to: without the checkout it exits 3 (LARK_TREE_MISSING, its own skip
+# contract), so the routing assertion runs where the checkout is and skips by name
+# where it is not (a published export / fresh worktree).
+@skipdeps.skip_unless_verifier_checkout()
 class TestComparatorRouting(unittest.TestCase):
     def test_cli_routes_the_claim_with_a_pin_note(self):
         manifest = json.loads((F16_PKG / "certificates" / "manifest.json").read_text())
@@ -154,23 +161,7 @@ class TestInvocationVerdicts(unittest.TestCase):
         self.assertIn("dtypes", dims)
 
 
-def _verifier_tree():
-    """The pinned verifier checkout, or None. Both legs of this file need it: the checker
-    skips on its absence (exit 3, by design) and the selftest's module-backed controls
-    cannot fire without it. A published export and a fresh `git worktree` both lack it --
-    tmp/lark and third_party/lark are not in the index -- so the tests skip by name instead
-    of failing a tree that was never asked to carry it (docs/50 row 91)."""
-    for rel in ("third_party/lark", "tmp/lark"):
-        p = ROOT / rel
-        if p.is_dir():
-            return p
-    return None
-
-
-_VERIFIER = _verifier_tree()
-
-
-@unittest.skipUnless(_VERIFIER, "no pinned verifier checkout (third_party/lark, tmp/lark)")
+@skipdeps.skip_unless_verifier_checkout()
 class TestCheckerSelftest(unittest.TestCase):
     def test_selftest_passes_and_every_control_fires(self):
         proc = subprocess.run(
@@ -183,7 +174,7 @@ class TestCheckerSelftest(unittest.TestCase):
             self.assertIn(code, proc.stdout, f"control {code} did not fire")
 
 
-@unittest.skipUnless(_lean_on_path() and _VERIFIER,
+@unittest.skipUnless(_lean_on_path() and skipdeps.verifier_checkout() is not None,
                      "lean not on PATH, or no pinned verifier checkout")
 class TestLeanLegs(unittest.TestCase):
     def test_full_check_passes_on_both_claims(self):
