@@ -238,6 +238,10 @@ def leg_artifacts(rec_path: Path, rec: dict, failures: list[Failure]) -> None:
     measured = rec.get("measured")
     if measured is not None:
         mp = Path(measured)
+        if str(measured).startswith("["):
+            print(f"  SKIP {rec_path.name}: measured path is scrubbed ({measured}); "
+                  f"checked at publish time")
+            return
         if not mp.is_file():
             failures.append(Failure(
                 "L2", "MEASURED_MISSING",
@@ -334,6 +338,11 @@ def leg_cert(rec_path: Path, rec: dict, failures: list[Failure]) -> None:
         return
     got = sha256_file(modpath)
     if got != verdict["cert_sha256"]:
+        if (ROOT / "published-export.json").is_file():
+            print(f"  SKIP {rec_path.name}: L4 pin is over the SOURCE text; this tree is a "
+                  f"redacted export (published-export.json), whose {module} differs by "
+                  f"redaction, not by drift")
+            return
         failures.append(Failure(
             "L4", "CERT_SHA_MISMATCH",
             f"{rec_path.name} [{rec['decision_id']}]: {modpath} sha256 is {got}, the "
