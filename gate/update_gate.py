@@ -523,17 +523,29 @@ def build_measurements(th: dict, audit: dict, backlog: dict, selftest: dict,
             "blocks": blocks}
 
 
+# The three claim sentences whose figures are DERIVED, not typed (docs/50 row
+# 89). A typed literal needs two edits when a count changes -- the source and
+# the literal -- and the drift is silent until the README moves, because nothing
+# compares the literal to the measurement the sentence cites: the registry can
+# carry "266, in 26 Lean files" while m.theorems.count reads 267 and
+# `update_gate.py --check` passes over it (proved on a control tree, 2026-12-10).
+# Deriving the sentence from the same parsed values the measurements use makes
+# the claim follow the source: one edit (the source) plus a regeneration, and a
+# stale sentence fails `--check` by name instead of hiding until the README moves.
+# Each entry carries "derive" (the id used by derived_claim_texts) instead of a
+# typed "text"; build_claims fills the text and fails closed if a derived id is
+# missing or a typed text sneaks back in.
 CLAIMS = [
     {"id": "c.theorems",
-     "text": "266, in 26 Lean files, core Lean only",
+     "derive": "theorems",
      "metrics": ["m.theorems.count", "m.theorems.files"],
      "context": CTX["theorems"], "where": ["readme"]},
     {"id": "c.audit",
-     "text": "245 declarations, audited set {propext, Classical.choice, Quot.sound}",
+     "derive": "audit",
      "metrics": ["m.audit.decls"],
      "context": CTX["audit"], "where": ["readme"]},
     {"id": "c.kernels",
-     "text": f"42 claims across 8 packages {DASH} 38 real, 4 in the template stub",
+     "derive": "kernels",
      "metrics": ["m.kernels.total_claims", "m.kernels.packages",
                  "m.kernels.real_claims", "m.kernels.template_claims"],
      "context": CTX["kernels"], "where": ["readme"]},
@@ -612,10 +624,39 @@ CLAIMS = [
 # update time because the package set is parsed from disk, not hard-coded.
 
 
-def build_claims(manifests: dict, statuses: dict) -> dict:
+def derived_claim_texts(th: dict, audit: dict, total: dict) -> dict:
+    """The derived claim sentences (docs/50 row 89), as f-strings over the SAME
+    parsed values the measurements bind. Byte-identical to the old typed literals
+    while the counts are unchanged, so the committed registry does not move; the
+    point is that it now MOVES with the source when a count changes."""
+    return {
+        "theorems": f"{th['count']}, in {th['files']} Lean files, core Lean only",
+        "audit": f"{audit['decls']} declarations, audited set "
+                 f"{{propext, Classical.choice, Quot.sound}}",
+        "kernels": f"{total['total']} claims across {total['packages']} packages "
+                   f"{DASH} {total['real']} real, {total['template']} in the template stub",
+    }
+
+
+def build_claims(manifests: dict, statuses: dict, derived: dict) -> dict:
     claims = []
     for c in CLAIMS:
         c = dict(c)
+        if "derive" in c:
+            if "text" in c:
+                fail(f"claim {c['id']!r} carries both a typed text and a derived one; "
+                     f"a derived claim must not keep a literal to drift behind")
+            if c["derive"] not in derived:
+                fail(f"claim {c['id']!r} derives from {c['derive']!r}, which "
+                     f"derived_claim_texts did not produce")
+            text = derived[c["derive"]]
+            # "derive" is a build-time marker, not a registry field: pop it, and
+            # rebuild so the registry keeps the historical key order (id, text,
+            # metrics, context, where) -- --check byte-compares, so a reordered
+            # or extra key is a false drift.
+            c.pop("derive")
+            c = {"id": c["id"], "text": text,
+                 **{k: v for k, v in c.items() if k != "id"}}
         if c["id"] == "c.kernels.perpackage":
             # the per-package claim cites the per-package totals AND their status
             # partitions, so every measurement the inventory table prints is cited
@@ -781,7 +822,8 @@ def build() -> dict[str, str]:
         "measurements.json": build_measurements(
             theorems, audit, backlog, selftest, intake, roadmap, toolchain, pin,
             manifests, statuses, total, quick, rep_r, rep_p),
-        "claims.json": build_claims(manifests, statuses),
+        "claims.json": build_claims(manifests, statuses,
+                                    derived_claim_texts(theorems, audit, total)),
         "renderings.json": build_renderings(),
     }
     return {name: json.dumps(doc, indent=2, ensure_ascii=False) + "\n"

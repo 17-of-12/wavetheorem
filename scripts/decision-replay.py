@@ -42,11 +42,12 @@ Per record, every leg runs and every failure is collected:
 
     decision-replay.py [FILE|DIR ...]   replay the named records/dirs
     decision-replay.py                  replay decisions/*.json (the default)
-    decision-replay.py --selftest       the two negative controls: a tampered
-                                        checked_value and moved artifact bytes
-                                        must each fail, naming row+field /
-                                        file; a replay that cannot fail is a
-                                        replay that proves nothing.
+    decision-replay.py --selftest       the three negative controls: a tampered
+                                        checked_value, moved artifact bytes, and a
+                                        region outside the adjudicator's known
+                                        regions must each fail, naming row+field /
+                                        file / region; a replay that cannot fail is
+                                        a replay that proves nothing.
 
 Exit codes: 0 = every row replayed and agreed · 1 = drift (named per row, leg
 and field) · 2 = usage · 3 = infrastructure (lean/lake, jsonschema, timeout).
@@ -89,7 +90,18 @@ INFRA_CODES = ("LEAN_MISSING", "LEAN_TIMEOUT", "MODULE_NOT_BUILT")
 
 class ReplayError(Exception):
     """Infrastructure failure (exit 3): the replay could not run, which is not
-    a pass and not a record drift."""
+    a pass and not a record drift.
+
+    `dependency_absent` separates the two exit-3 shapes the gate must tell apart
+    (docs/50 row 98): a dependency the section cannot reach (lean/lake, jsonschema,
+    an unbuilt module) is a NAMED skip -- the section says why and run_section
+    records SKIP; a tool that broke or hung is a bare exit 3 with no reason, which
+    run_section records as FAIL. The marker is printed by main() only when this is
+    set, so a hung adjudicator can never read as a dependency skip."""
+
+    def __init__(self, msg: str, dependency_absent: bool = False):
+        super().__init__(msg)
+        self.dependency_absent = dependency_absent
 
 
 class Failure:
@@ -128,7 +140,8 @@ def leg_schema(rec_path: Path, rec: dict, failures: list[Failure]) -> None:
     try:
         errors = cds.validate_record(rec_path)
     except cds.MissingDependency as exc:
-        raise ReplayError(f"schema leg cannot run: {exc}") from exc
+        raise ReplayError(f"schema leg cannot run: {exc}",
+                         dependency_absent=True) from exc
     except (OSError, json.JSONDecodeError) as exc:
         failures.append(Failure("L0", "RECORD_UNREADABLE", f"{rec_path}: {exc}"))
         return
@@ -162,7 +175,8 @@ def leg_adjudicator(rec_path: Path, rec: dict, adj, failures: list[Failure]) -> 
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, cwd=str(ROOT))
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ReplayError(f"L1: the adjudicator could not be run: {exc}") from exc
+        raise ReplayError(f"L1: the adjudicator could not be run: {exc}",
+                         dependency_absent=True) from exc
     if r.returncode == 124:
         raise ReplayError(f"L1: the adjudicator exceeded {ADJUDICATION_TIMEOUT_S}s")
     try:
@@ -173,8 +187,13 @@ def leg_adjudicator(rec_path: Path, rec: dict, adj, failures: list[Failure]) -> 
         tail = "\n".join((r.stdout + r.stderr).splitlines()[-4:])
         # The checker's own infrastructure codes are infra here too; anything
         # else (a refused elaboration) means the record's pair does not replay.
+        # A missing lean or an unbuilt module is a dependency the section cannot
+        # reach (named SKIP); a timeout is a hung tool (bare 3 -> FAIL).
         if any(code in (r.stderr or "") for code in INFRA_CODES):
-            raise ReplayError(f"L1: the adjudicator hit infrastructure failure:\n{tail}")
+            dep = any(code in (r.stderr or "")
+                      for code in ("LEAN_MISSING", "MODULE_NOT_BUILT"))
+            raise ReplayError(f"L1: the adjudicator hit infrastructure failure:\n{tail}",
+                              dependency_absent=dep)
         failures.append(Failure(
             "L1", "ADJUDICATION_DRIFT",
             f"{rec_path.name} [{rec['decision_id']}]: the adjudicator did not produce "
@@ -440,11 +459,11 @@ def resolve_records(argv: list[str]) -> list[Path]:
 
 
 # ---------------------------------------------------------------------------
-# the selftest: the two negative controls, both directions
+# the selftest: the three negative controls, both directions
 # ---------------------------------------------------------------------------
 
 def _selftest() -> int:
-    """A replay that cannot fail is a replay that proves nothing. Two controls,
+    """A replay that cannot fail is a replay that proves nothing. Three controls,
     each against a scratch copy (the committed record and the committed
     artifacts are never touched):
 
@@ -453,7 +472,13 @@ def _selftest() -> int:
          must fail, naming the row and the field;
       2. moved artifact bytes (a scratch copy of the first artifact with one
          byte appended, keeping the recorded sha256) -> the replay must fail,
-         naming the file.
+         naming the file;
+      3. a region outside the adjudicator's known regions (checked_values.planes
+         moved to a planes value no known region carries) -> the replay must fail
+         with REGION_OUTSIDE_ADJUDICATOR, naming the row and the field. This is
+         the refusal that makes the region pin meaningful: a different region
+         needs a new nondegeneracy theorem, not a flag. It was exercised only by
+         hand until docs/50 row 90 (planes 7 -> REGION_OUTSIDE_ADJUDICATOR).
     """
     adj = _import_module("stride_agreement_check", ADJUDICATOR)
     ag = _import_module("arena_geometry_check", SCRIPTS / "arena-geometry-check.py")
@@ -465,7 +490,7 @@ def _selftest() -> int:
                                  dir=os.environ.get("TMPDIR") or "/tmp"))
     fails = 0
     try:
-        for case in ("checked_value", "artifact_bytes"):
+        for case in ("checked_value", "artifact_bytes", "region"):
             scratch = work / case
             scratch.mkdir()
             rec_path = scratch / committed[0].name
@@ -478,6 +503,21 @@ def _selftest() -> int:
                     if cv["position_bytes_reader"] != cv["position_bytes_writer"]
                     else cv["position_bytes_reader"] + 1024)
                 named = "checked_values.position_bytes_reader"
+            elif case == "region":
+                cv = rec["checked_values"]
+                # A planes value outside every region the adjudicator knows, so
+                # the region leg refuses before Lean runs. Fail closed if the
+                # known-region set ever grows to include it: a control that
+                # cannot fire is a control that proves nothing.
+                planes = 7
+                known = getattr(adj, "known_regions", None)
+                if known is None or (planes, cv["pool"]) in known():
+                    print(f"  BAD control region: planes {planes} is inside the "
+                          f"adjudicator's known regions; the control cannot fire")
+                    fails += 1
+                    continue
+                cv["planes"] = planes
+                named = "checked_values.planes"
             else:
                 src = Path(rec["artifacts"][0]["path"])
                 if not src.is_file():
@@ -563,7 +603,13 @@ def main(argv: list[str] | None) -> int:
         try:
             failures = replay_record(rec_path, adj, ag)
         except ReplayError as exc:
-            print(f"DECISION-REPLAY INFRASTRUCTURE FAILURE: {exc}", file=sys.stderr)
+            # row 98: a dependency the section cannot reach is a NAMED skip (the
+            # SKIP: marker is what run_section keys on); a broken or hung tool is
+            # a bare exit 3 and records as FAIL.
+            if exc.dependency_absent:
+                print(f"DECISION-REPLAY SKIP: {exc}", file=sys.stderr)
+            else:
+                print(f"DECISION-REPLAY INFRASTRUCTURE FAILURE: {exc}", file=sys.stderr)
             return EXIT_INFRA
         except (OSError, json.JSONDecodeError) as exc:
             print(f"DECISION-REPLAY FAIL {rec_path.name}: RECORD_UNREADABLE: {exc}",

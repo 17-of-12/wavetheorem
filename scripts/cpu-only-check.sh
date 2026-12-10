@@ -19,6 +19,20 @@
 # exits 3 and is recorded SKIP -- never PASS. That is the exit-code contract; see
 # sec_deploy_ledger, which is the section that needed it (an unreachable [gpu-host] was
 # recorded as PASS).
+#
+# EXIT 3 IS NOT ENOUGH TO SKIP (docs/50 row 98). Exit 3 is deliberately overloaded:
+# a missing dependency is a legitimate SKIP, but a tool that genuinely FAILS with 3
+# (a broken `lake`, a crashed helper that happens to use 3 for infra, a hung
+# adjudicator) must not read as a dependency skip. So run_section treats 3 as SKIP
+# only if the section SAID WHY: its output (stdout+stderr, teed to a run-scoped log)
+# must carry at least one line matching the documented marker SKIP_MARKER_RE below --
+# the token SKIP followed by ":" or "[", as every dependency-absent producer prints
+# (LEDGER-CHECK SKIP:, patch-drift SKIP:, patch-check SKIP:, update_gate: SKIP:,
+# selftest SKIP:, KVREAD-AGREE SKIP:, DECISION-REPLAY SKIP:, STRIDE-ADJUDICATION
+# SKIP:, SKIP [core]:). A section that exits 3 with no such line is a FAIL. The
+# marker line is recorded as the receipt's reason, so a skip names itself there too.
+# Control seam: GATE_EXIT3_CONTROL=NAME replaces the named section's body with a
+# SILENT `exit 3`, proving the gate goes red on a tool that exits 3 without a reason.
 # The receipt (default tmp/gate-receipt.json, override with GATE_RECEIPT=...)
 # names every section, its status (PASS/SKIP/FAIL), and its reason.
 #
@@ -209,23 +223,52 @@ only_selected() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
 # -- the form sec_contract_propagation already uses), otherwise a failing early
 # command is invisible and the section reports whatever the last command said. That
 # is exactly how an arena-geometry `--selftest` returning 1 still recorded PASS.
+# The documented skip-reason marker (docs/50 row 98): a section that exits 3 is a
+# SKIP only if its output carries a line with the token SKIP followed by ":" or "[".
+# Every dependency-absent producer prints such a line; a tool that fails with 3
+# silently does not, and is recorded FAIL.
+SKIP_MARKER_RE='SKIP[:[]'
+
 run_section() {
-  local name=$1 kind=$2 func=$3 rc=0
+  local name=$1 kind=$2 func=$3 rc=0 log reason
   only_selected "$name" || return 0
   ONLY_HIT=1
-  # Run in a subshell so a failure is contained and reported as a section FAIL rather
-  # than killing the shell; stdout is NOT captured, so long sections stream.
-  ( "$func" ) || rc=$?
+  log="$GATE_TMP/section-$name.log"
+  # Control seam (docs/50 row 98): GATE_EXIT3_CONTROL=NAME replaces the named
+  # section's body with a SILENT `exit 3` -- a tool that exits 3 without saying why.
+  # The gate must record that as FAIL, not SKIP. A test seam only; never set in a
+  # production run.
+  if [ "${GATE_EXIT3_CONTROL:-}" = "$name" ]; then
+    : > "$log"
+    rc=3
+  else
+    # Run in a subshell so a failure is contained and reported as a section FAIL
+    # rather than killing the shell. Output is teed to the run-scoped log (so the
+    # exit-3 classifier can read the section's own words, stdout AND stderr) AND
+    # streamed to the console, as before. PIPESTATUS[0] is the section's own exit
+    # code; tee does not mask it.
+    rc=0
+    ( "$func" ) 2>&1 | tee "$log" || rc=${PIPESTATUS[0]}
+  fi
   if [ $rc -eq 0 ]; then
     record "$name" "$kind" "PASS" "ran and passed"
     ONLY_STATUS="PASS"
   elif [ $rc -eq 3 ]; then
-    # The section ran, found a dependency it cannot reach, and said so. That is a
-    # SKIP, not a pass -- recording it PASS is how an offline [gpu-host] green-lighted
-    # the deployment ledger (2026-12-06 audit, defect 4).
-    echo "SKIP [$kind]: $name -- ran and reported itself skipped (exit 3)"
-    record "$name" "$kind" "SKIP" "ran and reported itself skipped (exit 3)"
-    ONLY_STATUS="SKIP"
+    # The section ran and exited 3. That is a SKIP only if it NAMED a reason (the
+    # marker above); a tool that genuinely failed with 3 must not read as a
+    # dependency skip (docs/50 row 98, the 2026-12-06 ledger defect one level up).
+    reason=$(grep -m1 -E "$SKIP_MARKER_RE" "$log" 2>/dev/null) || reason=""
+    if [ -n "$reason" ]; then
+      # JSON-escape the free-text reason for the receipt (backslash, then quote).
+      reason=$(printf '%s\n' "$reason" | sed 's/\\/\\\\/g; s/"/\\"/g')
+      echo "SKIP [$kind]: $name -- $reason"
+      record "$name" "$kind" "SKIP" "$reason"
+      ONLY_STATUS="SKIP"
+    else
+      echo "FAIL [$kind]: $name -- exit 3 with no named skip reason: a tool that exits 3 without saying why is a failure, not a dependency skip (full output: $log)"
+      record "$name" "$kind" "FAIL" "exit 3 with no named skip reason"
+      exit 1
+    fi
   else
     record "$name" "$kind" "FAIL" "exit $rc"
     exit 1
@@ -298,6 +341,20 @@ sec_claim_scope() {
   # are exercised by tests/test_claim_scope.py in the pytest section, which also
   # runs the script's --selftest, so this section cannot pass vacuously.
   python3 scripts/check-claim-scope.py --check-schemas
+}
+sec_spec_identity() {
+  echo "== spec.lean identity: every module-copy package spec is byte-identical to its library module =="
+  # docs/50 row 87: a package's spec.lean that is a byte copy of a library module
+  # (kvstore-paged-f16{,-live} -> WaveTheorem.Campaign.KvStorePaged, strata-r9700
+  # -> WaveTheorem.Campaign.StrataR9700) was unenforced: no script compared them, so
+  # a stale copy was invisible until a certificate was replayed. This section compares
+  # every copy-kind spec.lean (one that opens with `import` and names its module in a
+  # `# <Module>` header) to that module and fails, naming the package and both sha256,
+  # on any byte difference. The --selftest leg carries the negative controls (byte
+  # drift, missing module, header-less copy, unclassified spec), so the check cannot
+  # pass vacuously. Standalone certificate specs copy no module and are named skips.
+  python3 scripts/check-spec-identity.py --selftest || return $?
+  python3 scripts/check-spec-identity.py || return $?
 }
 sec_arena_geometry() {
   echo "== arena geometry: every registered (program, storage, deck) triple =="
@@ -597,6 +654,7 @@ run_section "challenge"          core      sec_challenge
 # used when present, and the script's own structural validator covers a tree
 # without it (unlike the extended `schema` section, which skips instead).
 run_section "claim-scope"       core      sec_claim_scope
+run_section "spec-identity"     core      sec_spec_identity
 run_section "arena-geometry"    core      sec_arena_geometry
 run_section "stride-lemma"      core      sec_stride_lemma
 run_section "kvread-agree"      core      sec_kvread_agree

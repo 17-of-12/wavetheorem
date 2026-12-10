@@ -312,7 +312,14 @@ def main(argv: list[str] | None) -> int:
         try:
             res = _adjudicate(args.writer, args.reader, work, "run")
         except Failure as e:
-            infra = e.code in ("LEAN_MISSING", "LEAN_TIMEOUT", "MODULE_NOT_BUILT")
+            # row 98: a dependency the section cannot reach (no lean, unbuilt module)
+            # is a NAMED skip -- the SKIP: marker is what run_section keys on. A hung
+            # lean (LEAN_TIMEOUT) is a broken tool: bare 3, no marker, recorded FAIL.
+            if e.code in ("LEAN_MISSING", "MODULE_NOT_BUILT"):
+                print(f"STRIDE-ADJUDICATION SKIP pair (writer={args.writer}, "
+                      f"reader={args.reader}): {e.code}: {e.detail}", file=sys.stderr)
+                return EXIT_INFRA
+            infra = e.code == "LEAN_TIMEOUT"
             print(f"STRIDE-ADJUDICATION FAILED pair (writer={args.writer}, "
                   f"reader={args.reader}): {e.code}: {e.detail}", file=sys.stderr)
             return EXIT_INFRA if infra else EXIT_FAIL

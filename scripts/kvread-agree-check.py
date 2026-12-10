@@ -460,8 +460,15 @@ def cmd_run(args) -> int:
     try:
         results, failures = run_all(run_lean=not args.no_lean)
     except Failure as f:
+        # row 98: a dependency the section cannot reach (no verifier tree, no lean)
+        # is a NAMED skip -- the SKIP: marker is what run_section keys on to record
+        # SKIP instead of FAIL. A hung lean (LEAN_TIMEOUT) is a broken tool: bare 3,
+        # no marker, recorded as FAIL.
+        if f.code in ("LARK_TREE_MISSING", "LEAN_MISSING"):
+            print(f"KVREAD-AGREE SKIP: {f}", file=sys.stderr)
+            return EXIT_INFRA
         print(f"KVREAD-AGREE FAILED: {f}", file=sys.stderr)
-        return EXIT_INFRA if f.code in ("LARK_TREE_MISSING", "LEAN_MISSING", "LEAN_TIMEOUT") else EXIT_FAIL
+        return EXIT_INFRA if f.code == "LEAN_TIMEOUT" else EXIT_FAIL
     if args.json:
         print(json.dumps({"schema": "kvread-agree-check/1", "results": results}, indent=1))
     else:

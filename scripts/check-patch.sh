@@ -132,6 +132,11 @@ fi
 if [ -d "$LARK/.git" ] && [ -f "$LARK/lean-toolchain" ]; then
   check "$LARK" "$(cat "$BASE_FILE")" "$PATCH" || exit 1
 else
-  echo "NOTE: pinned LARK checkout absent - the patch Lean-module check was skipped"
-  exit 0
+  # Row 48: skip LOUDLY, not silently. The published export carries no verifier
+  # tree, so this skip is expected there -- but it must be a NAMED skip (exit 3,
+  # with the SKIP: marker run_section keys on), not an exit 0 that reads as PASS
+  # while checking nothing. The tmp/lark source-tree comparison is
+  # scripts/patch-drift.py's job, and it skips the same way when the tree is absent.
+  echo "patch-check SKIP: pinned LARK checkout absent at $LARK - the patch Lean-module check was not run"
+  exit 3
 fi
