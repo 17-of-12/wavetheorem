@@ -453,6 +453,14 @@ def _selftest() -> int:
                 named = "checked_values.position_bytes_reader"
             else:
                 src = Path(rec["artifacts"][0]["path"])
+                if not src.is_file():
+                    # The record cites an artefact in another tree (the measurement repo, or
+                    # a path the published export scrubbed). The control cannot run here:
+                    # say so and do not count it as a pass -- a control that silently skips
+                    # is the thing this selftest exists to prevent.
+                    print(f"  SKIP control {case}: cited artefact is not in this tree: "
+                          f"{src}")
+                    continue
                 dst = scratch / (src.name + ".tampered")
                 dst.write_bytes(src.read_bytes() + b"\x00")  # one byte moved in
                 rec["artifacts"][0]["path"] = str(dst)
