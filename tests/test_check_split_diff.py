@@ -30,6 +30,14 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = (ROOT / "scripts" / "rocjitsu-qual" / "loom-bridge"
           / "check_split_diff.py")
 
+# The script under test lives in the bridge tree, which the published export excludes
+# (.publish/exclude.txt: the 193-file rocjitsu tree). Collection must skip, not explode:
+# a published tree is a deliberate subset, and the first publish died on this import.
+if not SCRIPT.is_file():
+    import pytest
+    pytest.skip("scripts/rocjitsu-qual/loom-bridge is not part of this tree "
+                "(excluded from the published export)", allow_module_level=True)
+
 _spec = importlib.util.spec_from_file_location("check_split_diff", SCRIPT)
 csd = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(csd)
