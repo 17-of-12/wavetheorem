@@ -67,7 +67,8 @@ check_axioms WaveTheorem.Campaign.fp8Row_cover     "$audit" "$PORT"
 
 # --- axioms of the verifier tree's bridge theorem (Lark/Indirect.lean) -----
 if [ -f "$LARK_LEAN/lakefile.toml" ] || [ -f "$LARK_LEAN/lakefile.lean" ]; then
-  audit_file=$(mktemp /tmp/indirect-axiom-XXXX.lean)
+  audit_dir="${TMPDIR:-$(cd "$(dirname "$0")/.." && pwd)/tmp}"; mkdir -p "$audit_dir"
+audit_file=$(mktemp "$audit_dir/indirect-axiom-XXXX.lean")
   trap 'rm -f "$audit_file"' EXIT
   printf 'import Lark.Indirect\n#print axioms LarkIndirect.UniqueWriter_of_pageTable\n' \
     > "$audit_file"

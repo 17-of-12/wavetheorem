@@ -33,6 +33,57 @@ logits, deploy it as `kind=sequence`, feed the corpus, read rows back. That has 
 **the measuring instrument is itself a program variant**, so both arms must carry an *identical* capture patch, and
 the patch text must be verified identical between arms, or the comparison measures the patch.
 
+## Correction, 2026-12-10: L2 is built, has run, and is the first thing to reach for
+
+The section above was written 2026-11-26 and its second and third bullets have been wrong since
+2026-11-29. Read this instead; the rest of the doc still holds, and the history is kept because the
+"why loom-serve cannot return logprobs" reasoning is what makes the sequence package the right
+instrument.
+
+**The mechanism exists and has produced numbers on two models.** Ported off Inkling onto Qwen3.6-35B
+on 2026-11-23; run for the fp8-vs-f16 KV question on both.
+
+| piece | where | what it does |
+|---|---|---|
+| package patcher | `inkling:bin/kl-patch-seq.py` | turns a card package into a `kind: sequence` capture package: adds `@llm.capture_logits` / `@llm.capture_tail`, a `g_logits_capture` kernel cloned from `g_logits_export`, the `@capture_epoch` residual triples, the `@sequence_prepare_request_v1` root, and the `model.json` sequence service + variant + preset |
+| two-arm build | `inkling:tools/c2/spangard-20261130/card/scripts/kl_build.sh` | builds BOTH capture packages and **fails closed on instrument identity**: identical hunk counts, support files byte-identical between arms, and the `llm.loom` diff between the capture pair equal in size to the diff between the source pair |
+| arm runner | `.../kl_arm.sh` | second drop-in on `:8405`, capture probe bounded 30x20 s, 184k corpus in 512-token appends, production drop-in restored byte-identical and re-verified |
+| scorer | `inkling:tools/kl-stats.py` | full-vocab KL, llama.cpp truncation-rule KL, same-top-token rate, RMS delta p |
+| the traps | `loom-optimized:docs/KL-CAPTURE-NOTES.md` | `llm.capture_logits` does not reach `storage.loom`; the tail belongs *inside* the residual region; capture slots must cover spans per append; one card, one model |
+
+**Numbers already produced** (teacher-forced, same corpus, f64 full-vocab KL):
+
+| comparison | positions | top-1 | KL mean |
+|---|---:|---:|---:|
+| Inkling fp8 vs f16 KV | 184,000 | 99.72 % | 0.00304 |
+| Qwen3.6-35B fp8 vs f16 KV, short | 240 | 99.17 % | 0.00680 |
+| Qwen3.6-35B fp8 vs f16 KV, ~22K | 24 | 95.83 % | 0.00314 |
+
+So `0.003` is the *accepted* magnitude for a KV-format change in this programme, and it is a number
+of the same order on two architectures — which is why the format, not the model, is the thing being
+measured.
+
+**The corpus is pinned in the repo, not in `/tmp`.**
+`loom-optimized:tools/c2/kl-capture-corpus/kl-entropy.txt`, sha
+`030644e77e5e5a2d1358c72e05f019897b2ee0dc3856f565e4df174081cbc4c3`, 184,000 tokens. Stage it to
+`/tmp/kl-entropy.txt` before an arm (the instruments still read that path) and verify the sha; if it
+does not match, stop — two arms fed different corpora produce a KL number that means nothing.
+
+**Three things the identity rule forces, which are not obvious:**
+
+1. Ask "which files may differ between the arms" *before* designing an experiment. `kl_build.sh`
+   requires `storage.loom` byte-identical, which is correct for a format-preserving variant and
+   **wrong for a format-changing one**: fp4 KV is 1,104 B/position against fp8's 2,048, so
+   `storage.loom` must differ. A format change therefore amends the rule (support files identical
+   *except* `storage.loom`, whose diff must be exactly the KV geometry constants) and records that
+   amendment in the arm's own record — the instrument's validity claim is "only the format differs",
+   and that claim has to be checked, not assumed.
+2. Two arms of a *different* program class cannot be scored against one calibration (see the
+   `CALIBRATION_DRAW_MISMATCH` refusal in `loom-optimized:tools/c2/apu-ts2-oracle-20261209/records/rescore-fp4v.json`):
+   L1 tolerances are per-program-class, so a format change needs its own draw.
+3. L2 costs ~10 card minutes per arm pair at 184k tokens, which is cheap enough that there is no
+   reason to promote a format-level change on L1 evidence alone.
+
 ## The ladder
 
 | level | question | instrument | cost | when |
