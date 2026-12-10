@@ -48,7 +48,11 @@
       "type": "object",
       "description": "The launch configuration the decision was made in: the deck the artifacts were staged or served with. Cross-checked against the registry entry's deck by the replay gate.",
       "additionalProperties": false,
-      "required": ["rows", "context", "memory_bytes"],
+      "required": [
+        "rows",
+        "context",
+        "memory_bytes"
+      ],
       "properties": {
         "rows": {
           "type": "integer",
@@ -82,7 +86,10 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["path", "sha256"],
+        "required": [
+          "path",
+          "sha256"
+        ],
         "properties": {
           "path": {
             "type": "string",
@@ -105,18 +112,32 @@
       "type": "object",
       "description": "Launch shape, in the docs/41 vocabulary. A decision about launch-independent arithmetic (as the stride records are) states null per dimension and says why in the note, exactly as the manifest claim it mirrors.",
       "additionalProperties": false,
-      "required": ["grid", "block", "warp", "note"],
+      "required": [
+        "grid",
+        "block",
+        "warp",
+        "note"
+      ],
       "properties": {
         "grid": {
-          "type": ["integer", "null"],
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 1
         },
         "block": {
-          "type": ["integer", "null"],
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 1
         },
         "warp": {
-          "type": ["integer", "null"],
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 1
         },
         "note": {
@@ -129,7 +150,12 @@
       "type": "object",
       "description": "The exact constants the adjudicator was given and the region it adjudicated over. The stride adjudicator (scripts/stride-agreement-check.py) pins the deployed region and is re-run over these values by the replay gate; a region outside its pin is refused, not flagged around.",
       "additionalProperties": false,
-      "required": ["position_bytes_writer", "position_bytes_reader", "planes", "pool"],
+      "required": [
+        "position_bytes_writer",
+        "position_bytes_reader",
+        "planes",
+        "pool"
+      ],
       "properties": {
         "position_bytes_writer": {
           "type": "integer",
@@ -157,7 +183,13 @@
       "type": "object",
       "description": "The adjudicated verdict: which obligation was decided, by which theorem in which module, with which hash-bound proof module, at which claim-vocabulary status (scripts/check-claim-scope.py).",
       "additionalProperties": false,
-      "required": ["obligation", "theorem", "module", "cert_sha256", "status"],
+      "required": [
+        "obligation",
+        "theorem",
+        "module",
+        "cert_sha256",
+        "status"
+      ],
       "properties": {
         "obligation": {
           "type": "string",
@@ -198,14 +230,24 @@
       "type": "object",
       "description": "The static-gate verdict the decision is registered under: the scripts/arena-pairs.json entry whose `expect` is exactly verdict[:code]. The replay gate re-derives the entry's verdict from the registered files rather than quoting it.",
       "additionalProperties": false,
-      "required": ["verdict", "code", "registry_entry"],
+      "required": [
+        "verdict",
+        "code",
+        "registry_entry"
+      ],
       "properties": {
         "verdict": {
           "type": "string",
-          "enum": ["pass", "refuse"]
+          "enum": [
+            "pass",
+            "refuse"
+          ]
         },
         "code": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "The refusal reason code (arena-geometry-check.py vocabulary), or null for a passing entry. Part of the assertion: `refuse:STRIDE_MISMATCH` is not satisfied by a refusal for another reason.",
           "pattern": "^[A-Z][A-Z0-9_]*$"
         },
@@ -217,9 +259,12 @@
       }
     },
     "measured": {
-      "type": ["null", "string"],
-      "description": "Path to the measurement record bound to this decision, or null when none exists (a decision refused on CPU, or one whose candidate never produced a measurement). A non-null value must be an absolute path that exists; the replay gate checks it, and null must be explained in `note`.",
-      "pattern": "^/",
+      "type": [
+        "null",
+        "string"
+      ],
+      "description": "Path to the measurement record bound to this decision, or null when none exists (a decision refused on CPU, or one whose candidate never produced a measurement). A non-null value must be an absolute path that exists -- or, on the published export, a scrubbed [project-home]/... / [user-home]/... placeholder, whose bytes are verified at publish time; null must be explained in `note`.",
+      "pattern": "^(/|\\[(project|user)-home\\]/)",
       "minLength": 1
     }
   }

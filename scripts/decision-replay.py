@@ -285,6 +285,17 @@ def leg_registry(rec_path: Path, rec: dict, ag, failures: list[Failure]) -> None
     # Re-derive the verdict from the registered files: verify_entry re-hashes
     # program and storage, the checks re-run, and pairing_matches is the one
     # comparison rule the gate's own --pairs uses.
+    # A registered entry whose artefacts are not in this tree cannot be re-derived here: the
+    # published export carries the registry but not the measurement trees. Skipping by name is
+    # the contract the arena gate itself now uses for --pairs.
+    _absent = [q for q in (entry.get("program"), entry.get("storage"))
+               if q and not Path(str(q)).is_file()]
+    if _absent:
+        print("  SKIP %s [%s]: entry %r cites %s, which is not in this tree; the static "
+              "gate cannot be re-derived here"
+              % (rec_path.name, rec["decision_id"], entry["name"],
+                 Path(str(_absent[0])).name))
+        return
     try:
         record = ag.check_pair(str(entry["program"]), entry.get("storage"), str(REGISTRY_PATH))
         verdict, reason = record["verdict"], record.get("reason")
