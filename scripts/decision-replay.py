@@ -215,6 +215,13 @@ def leg_adjudicator(rec_path: Path, rec: dict, adj, failures: list[Failure]) -> 
 def leg_artifacts(rec_path: Path, rec: dict, failures: list[Failure]) -> None:
     for i, art in enumerate(rec["artifacts"]):
         p = Path(art["path"])
+        if art["path"].startswith("["):
+            # A scrubbed path is a published record: the artefact lives in the measurement
+            # tree, which the export does not carry. The bytes were verified at publish
+            # time by gate/update_gate.py's receipts; here the leg is a named skip.
+            print(f"  SKIP {rec_path.name}: artifact path is scrubbed ({art['path']}); "
+                  f"bytes are checked at publish time")
+            continue
         if not p.is_file():
             failures.append(Failure(
                 "L2", "ARTIFACT_MISSING",

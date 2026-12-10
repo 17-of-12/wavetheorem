@@ -86,7 +86,8 @@
         "properties": {
           "path": {
             "type": "string",
-            "pattern": "^/"
+            "description": "An absolute path, or a scrubbed placeholder of the form [project-home]/... / [user-home]/... -- the published export rewrites host paths, and a record whose artefact lives in the measurement tree cannot carry a resolvable path there.",
+            "pattern": "^(/|\\[(project|user)-home\\]/)"
           },
           "sha256": {
             "type": "string",
