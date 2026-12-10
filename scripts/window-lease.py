@@ -436,7 +436,7 @@ def run_selftest() -> int:
     probe = (
         "Recv-Q  Send-Q  Local Address:Port     Peer Address:Port\n"
         "0      0      selftest_host:8402       192.168.6.148:36144\n"
-        "0      0      selftest_host:8402       192.168.6.143:8402\n"
+        "0      0      selftest_host:8402       [ip]:8402\n"
         "0      0      selftest_host:8402       127.0.0.1:8402\n"
     )
     case = _selftest_case(
@@ -444,7 +444,7 @@ def run_selftest() -> int:
         probe,
         None, "LEASED",
         expect_warn=(),
-        extra_args=("--self-ip", "192.168.6.143"),
+        extra_args=("--self-ip", "[ip]"),
     )
     print("case 2 LEASED (foreign peer): %s" % ("PASS" if case[0] else "FAIL"))
     if not case[0]:
@@ -460,13 +460,13 @@ def run_selftest() -> int:
         out = subprocess.run(
             [sys.executable, os.path.abspath(__file__), "--host", "selftest_host",
              "--port", "8402", "--lease-dir", str(lease_dir),
-             "--probe-file", str(probe_file), "--self-ip", "192.168.6.143"],
+             "--probe-file", str(probe_file), "--self-ip", "[ip]"],
             capture_output=True, text=True, timeout=60,
         )
         peers_line = out.stdout.split("peers:", 1)[-1] if "peers:" in out.stdout else ""
         if "192.168.6.148:36144" not in peers_line:
             failures.append("LEASED case: foreign peer not named in output: %s" % out.stdout)
-        if "192.168.6.143" in peers_line or "127.0.0.1" in peers_line:
+        if "[ip]" in peers_line or "127.0.0.1" in peers_line:
             failures.append("LEASED case: caller/loopback leaked into the peer list: %s" % peers_line)
 
     # --- case 3: stale lease -> FREE with warning
@@ -549,7 +549,7 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    ap.add_argument("--host", help="bench host (e.g. 192.168.6.143); required unless --selftest")
+    ap.add_argument("--host", help="bench host (e.g. [ip]); required unless --selftest")
     ap.add_argument("--port", type=int, default=8402, help="service port (default 8402)")
     ap.add_argument("--self-ip", action="append", default=[], metavar="IP",
                     help="caller IP to exclude from the peer list (repeatable; "

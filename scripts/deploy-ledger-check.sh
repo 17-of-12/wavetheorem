@@ -15,13 +15,18 @@
 #       unreachable, so the receipt recorded PASS -- "verified" having read nothing.
 #
 # Safe to run anywhere with key auth to [gpu-host]; bounded by ConnectTimeout=8.
-# Hosts are overridable ([gpu-host]=..., APU_HOST=...) so the unreachable-host path is
+# Hosts are overridable (GPU_HOST=..., APU_HOST=...) so the unreachable-host path is
 # exercisable without waiting on the real fleet.
+#
+# The variable is deliberately NOT named after a machine: the published export rewrites
+# machine names to placeholders, and the first publish rewrote this script's own variable
+# (`[gpu-host]=` became `[gpu-host]=`), so the export could not run at all. An identifier that
+# names a host is a redaction hazard, not just a style choice (2026-12-10).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-[gpu-host]="${[gpu-host]:-[user]@[ip]}"
-APU_HOST="${APU_HOST:-[user]@192.168.6.143}"
+GPU_HOST="${GPU_HOST:-[user]@[ip]}"
+APU_HOST="${APU_HOST:-[user]@[ip]}"
 LEDGER=docs/34-DEPLOYMENT-LEDGER.md
 AGENTS=AGENTS.md
 PROG_PATH="/opt/loom/Inkling-2-Mini-fp8kv/program/llm.loom"
@@ -53,8 +58,8 @@ want_prep=$(printf '%s\n' "$anchor" | sed -n 's/.*prepare=\([0-9a-f]\{64\}\).*/\
 
 # --- 2. fetch the live hashes (read-only) ----------------------------------------------
 live=$(ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new \
-  "$[gpu-host]" "sha256sum '$PROG_PATH' '$PREP_PATH'" 2>/dev/null) || {
-  echo "LEDGER-CHECK SKIP: [gpu-host] ($[gpu-host]) unreachable; the deployment was NOT verified this run."
+  "$GPU_HOST" "sha256sum '$PROG_PATH' '$PREP_PATH'" 2>/dev/null) || {
+  echo "LEDGER-CHECK SKIP: the R9700 host ($GPU_HOST) unreachable; the deployment was NOT verified this run."
   echo "The CPU gate records this section as SKIP, not PASS. When the host is reachable, run:"
   echo "    $0"
   exit 3   # exit 0 here is what let an offline run claim the deployment had been verified
@@ -113,7 +118,7 @@ if [ -n "${serving_anchor:-}" ]; then
   [ -n "$want_dropin" ] && [ -n "$want_model" ] && [ -n "$want_msha" ] \
     || die "malformed LEDGER-SERVING anchor (need dropin= model= sha=<64 hex>)"
   live_serving=$(ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new \
-    "$[gpu-host]" "cat '/etc/systemd/system/loom-serve-gfx12.service.d/$want_dropin' 2>/dev/null | tr '\n' ' '; echo; sha256sum '$want_model' 2>/dev/null; ls /etc/systemd/system/loom-serve-gfx12.service.d/" 2>/dev/null) || true
+    "$GPU_HOST" "cat '/etc/systemd/system/loom-serve-gfx12.service.d/$want_dropin' 2>/dev/null | tr '\n' ' '; echo; sha256sum '$want_model' 2>/dev/null; ls /etc/systemd/system/loom-serve-gfx12.service.d/" 2>/dev/null) || true
   if [ -z "${live_serving:-}" ]; then
     note_skip "could not read the drop-in or the model doc ([gpu-host] unreachable,"
     echo "or the host denies read). The program check above already ran."

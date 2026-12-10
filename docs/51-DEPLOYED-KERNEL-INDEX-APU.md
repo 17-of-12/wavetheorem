@@ -17,7 +17,7 @@ table would mislead — and the tools that parse the `launches` column (`docs/43
 Regenerated 2026-12-07 from a read-only fetch of the live program on [strix-host]:
 
 ```bash
-scp [user]@192.168.6.143:[user-home]/models/Inkling-attnv2-pool64/program/llm.loom \
+scp [user]@[ip]:[user-home]/models/Inkling-attnv2-pool64/program/llm.loom \
     [project-home]/projects/inkling/tmp/reproduce/apu/llm.loom
 sha256sum [project-home]/projects/inkling/tmp/reproduce/apu/llm.loom
 # c8ab834bde52a74fa30ee90ec4d8853adad66c04d46d9f026081bb10e9e8d6e3  (8,017,381 B, 110,226 lines)
@@ -26,7 +26,7 @@ sha256sum [project-home]/projects/inkling/tmp/reproduce/apu/llm.loom
 Verify the live hash before trusting anything in this file (read-only):
 
 ```bash
-ssh -o BatchMode=yes [user]@192.168.6.143 'sha256sum [user-home]/models/Inkling-attnv2-pool64/program/llm.loom'
+ssh -o BatchMode=yes [user]@[ip] 'sha256sum [user-home]/models/Inkling-attnv2-pool64/program/llm.loom'
 ```
 
 Line numbers below are valid **for this program only**. Regenerate, do not hand-edit:

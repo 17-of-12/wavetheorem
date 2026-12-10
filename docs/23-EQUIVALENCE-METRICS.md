@@ -74,7 +74,7 @@ came from. "KL < 0.001 because it sounds small" is not a threshold.
 ## Measured floor (2): free-running greedy token identity on the APU, 2026-12-03
 
 The A-vs-A rule above applies to free-running generations too, and on [strix-host]
-(192.168.6.143, `loom-serve-apu.service`, model `inkling-apu-pool64`, Inkling-attnv2 program)
+([ip], `loom-serve-apu.service`, model `inkling-apu-pool64`, Inkling-attnv2 program)
 it bites at real size: greedy (temperature 0, max_tokens 256, sequential, distinct
 `X-Loom-Session`) is **not bit-reproducible once the context crosses the split-span
 boundary**. Measured 2026-12-03 while investigating the `apu-spanl1-lds-l2-20261203` L2 window

@@ -1311,7 +1311,7 @@ describes [gpu-host] and is not comparable across the program change):
 ```bash
 P=[project-home]/projects/inkling/tmp/reproduce/apu/llm.loom
 sha256sum $P                                                                    # c8ab834b… (matches the pin above)
-timeout 60 ssh -o BatchMode=yes [user]@192.168.6.143 \
+timeout 60 ssh -o BatchMode=yes [user]@[ip] \
   'sha256sum [user-home]/models/Inkling-attnv2-pool64/program/llm.loom'      # same digest, 2026-12-07 21:10 UTC
 python3 scripts/refusal-census.py --selftest
 # denominator 1 -- docs/51's launches column (the APU index):
