@@ -103,6 +103,13 @@ pair-record rows.
 
 ## 2. Top 5 untried, ranked by lever per unit of work
 
+**Status 2026-12-10, after the six-lane round: items 2.1 (NT hints), 2.3 (loop_ctrl) and 2.4
+(prefix_splits) have been measured and are CLOSED — see `tools/c2/nt-hint-20261210/records/RESULT.md`
+(-5.78 %, production rolled back), `tools/c2/loop-ctrl-20261210/records/` (bit-identical fusion is
+never cheaper: it forces one workgroup per token to compute all 64 rank rows) and
+`tools/c2/apu-splitctx-20261210/records/` (zero delta at the deployed 196,608 context). Do not
+re-propose them. 2.2 is closed on accuracy (RESULTS 54). 2.5 is a docs change, still open.**
+
 **2.1 RDNA4 `non_temporal`/`device` cache hints on the NVFP4 weight stream (R9700 only) — lane B's
 #1, I keep it at #1.** Verified lowering (`th:TH_LOAD_NT scope:SCOPE_DEV`, HSACO `6e8f2a32…` →
 `bc038657…`), zero numerics risk (a hint cannot change values), the biggest byte stream in decode

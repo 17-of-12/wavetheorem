@@ -56,6 +56,14 @@ gu mix (`apu-ggu-instr-20261209`, emulator dispatch 9): `v_wmma_f32_16x16x16_f16
 
 ## 2. Top 5 untried, ranked by lever per unit of work
 
+**Status 2026-12-10, after the six-lane round: item 1 (NT/TH cache hints) is REFUTED on the R9700 —
+16 adjacent pairs, pooled paired median ratio 0.94217 (-5.78 %), sign test 2/16, production rolled
+back (`tools/c2/nt-hint-20261210/records/RESULT.md`). Item 2 (the `gu` loop-invariant LDS address
+hoist) is a NO-OP: the compile is byte-identical because the compiler already CSEs the row bases
+(`tools/c2/apu-ggu-addr-20261210/`); what remains of that row is the 72-wide padding question, whose
+static prediction is 8.00x bank conflicts at W=64 with tier gains competing, settlement card-only.
+Do not re-propose either. Items 3-5 stand.**
+
 **1. NT/TH cache hints on the NVFP4 weight stream (R9700 only).** Mechanism: weights are read
 once per expert sweep (25.2 GB/visit-set, §49) and their L2 lines evict the reused KV/activation
 lines; `cache_temporal = non_temporal, cache_scope = device` marks them NT. Lowering to
