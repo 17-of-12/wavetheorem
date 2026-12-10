@@ -2739,8 +2739,20 @@ def run_registry(registry_path: str, verbose: bool = False, stream=sys.stdout) -
     """Check every registered triple, verifying each entry's hashes before running it."""
     data = load_registry(registry_path)
     failures = 0
+    skipped = 0
     for entry in data.get("pairs", []):
         name = entry.get("name")
+        # A registered triple whose artefacts are not in THIS tree cannot be checked here:
+        # the published export ships the registry but not the measurement trees it names.
+        # That is a recorded SKIP with the missing basename, never a pass and never a refusal
+        # (the first publish turned all eleven into MISMATCH/UNPARSABLE_STORAGE).
+        missing = [q for q in (entry.get("program"), entry.get("storage"))
+                   if q and not os.path.isfile(str(q))]
+        if missing:
+            print("%-8s %-24s artefact not in this tree: %s"
+                  % ("SKIP", name, os.path.basename(str(missing[0]))), file=stream)
+            skipped += 1
+            continue
         try:
             record = check_pair(str(entry["program"]), entry.get("storage"), registry_path,
                                 verbose=verbose)
@@ -2759,6 +2771,9 @@ def run_registry(registry_path: str, verbose: bool = False, stream=sys.stdout) -
         except Exception as exc:  # any unexpected error is a failure, never a silent pass
             print("ERROR    %-24s %r" % (name, exc), file=stream)
             failures += 1
+    if skipped:
+        print("%-8s %d pair(s) skipped: their artefacts are not in this tree" % ("SKIP", skipped),
+              file=stream)
     return 1 if failures else 0
 
 
