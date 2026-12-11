@@ -455,6 +455,13 @@ sec_pytest() {
   fi
   tail -3 "$pytest_log"
 }
+sec_open_items_table() {
+  # A row appended without a newline becomes the tail of the previous row: the document still
+  # renders, every number is still present, and no other leg parses this file. It happened twice
+  # on 2026-12-10/11 and only a human diff caught it.
+  python3 ./scripts/check-open-items-table.py
+}
+
 sec_doc_staleness() {
   echo "== doc staleness gate (self-test, then the docs) =="
   ./scripts/doc-staleness-check.sh --self-test || return $?
@@ -674,6 +681,7 @@ fi
 
 run_section "pytest"             core      sec_pytest
 run_section "doc-staleness"      core      sec_doc_staleness
+run_section "open-items-table"   core      sec_open_items_table
 run_section "docs-index"         core      sec_docs_index
 run_section "theorem-index"      core      sec_theorem_index
 
