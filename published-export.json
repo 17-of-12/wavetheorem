@@ -1,7 +1,7 @@
 {
  "schema": "published-export/1",
- "source_commit": "341fa390a3692829091aff2db7eb501f31f3ba9c",
+ "source_commit": "d4416cdb3d72ae80a5c45c0c38ea27640b0314a2",
  "source_branch": "master",
- "generated": "2026-12-12T02:58:26Z",
+ "generated": "2026-12-12T05:15:52Z",
  "_doc": "This tree is a redacted export of the source commit above, produced by scripts/publish-public.sh. Host paths and machine names are placeholders, so a sha256 pinned against the source text cannot equal the text here; the replay gate skips such pins by name (L4/L2) instead of reporting drift. Everything that can be checked here -- schemas, registries, measurements, claims, rendering -- is checked."
 }
