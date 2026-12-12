@@ -245,7 +245,7 @@ def gate(checker: Path, root: Path, ledger_path: Path, pairs_path: Path,
         print(f"SKIP     arena-pairs registry not in this tree: {pairs_path}")
 
     if checked == 0:
-        print("SKIP [alloc-abi]: no programme in this tree carries the deployed pin or any "
+        print("ALLOC-ABI SKIP: no programme in this tree carries the deployed pin or any "
               "registered arena pair -- nothing checked here (published-export shape)")
         return 3
     print(f"PASS: {checked} programme(s) checked (allocation declarations + launch-ABI)")
@@ -260,7 +260,7 @@ def selftest() -> int:
     root = Path(__file__).resolve().parent.parent
     checker = resolve_checker(root)
     if checker is None:
-        print("SKIP [alloc-abi-selftest]: allocation-check.py not at "
+        print("ALLOC-ABI SKIP: allocation-check.py not at "
               f"{root.parent / DEFAULT_CHECKER} (set ALLOC_ABI_CHECKER to override) -- "
               "the checker's tree is not here, the driver cannot be exercised")
         return 3
@@ -336,7 +336,7 @@ def main(argv: list[str]) -> int:
         return selftest()
     checker = resolve_checker(root)
     if checker is None:
-        print("SKIP [alloc-abi]: allocation-check.py not at "
+        print("ALLOC-ABI SKIP: allocation-check.py not at "
               f"{root.parent / DEFAULT_CHECKER} (set ALLOC_ABI_CHECKER to override) -- "
               "the checker's tree is not here")
         return 3
