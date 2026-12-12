@@ -375,6 +375,26 @@ sec_arena_geometry() {
   python3 scripts/arena-geometry-check.py --selftest || return $?
   python3 scripts/arena-geometry-check.py --pairs || return $?
 }
+sec_alloc_abi() {
+  echo "== allocation/launch-ABI: deployed pin + registered arena pairs (allocation-check.py) =="
+  # The static check that would have refused the C1 arm before it wedged the iGPU
+  # (AGENTS.md trap 52): that variant inserted %slab into one kernel.def's launch(...)
+  # list at the definition only, all 200 launch sites kept the base order, every
+  # argument shifted one position, and the first real completion raised DATA_LOSS(15)
+  # -> coredump -> GPU reset. Per programme the checker proves every buffer root a
+  # view reads is declared and sized where it comes from, and every kernel.launch
+  # call binds the kernel's launch(...) list positionally. The pin is docs/34's
+  # LEDGER-LIVE line via a local copy in this tree; every registered arena pair's
+  # programme is checked too (registry sha verified first, drift is a named FAIL).
+  # The anti-vacuous half (2026-12-06 audit, defect 2, again): the driver's selftest
+  # exercises the checker's built-in controls plus its synthetic ABI-drift control
+  # (a definition-only launch-list insertion must FAIL with ABI_DRIFT while the
+  # unmodified text PASSes -- on the pin's own text when present) and every failure
+  # mode the gate must propagate or skip. A published export ships no programmes
+  # and skips loudly (exit 3 + marker), never PASS.
+  python3 scripts/allocation-abi-check.py --selftest || return $?
+  python3 scripts/allocation-abi-check.py || return $?
+}
 sec_stride_lemma() {
   echo "== stride-agreement lemma: Lean-backed stride adjudication (trap 46, proved half) =="
   # The static arena-geometry gate DETECTS a layout split by reading a program and its
@@ -663,6 +683,7 @@ run_section "challenge"          core      sec_challenge
 run_section "claim-scope"       core      sec_claim_scope
 run_section "spec-identity"     core      sec_spec_identity
 run_section "arena-geometry"    core      sec_arena_geometry
+run_section "alloc-abi"         core      sec_alloc_abi
 run_section "stride-lemma"      core      sec_stride_lemma
 run_section "kvread-agree"      core      sec_kvread_agree
 run_section "decision-replay"   core      sec_decision_replay
