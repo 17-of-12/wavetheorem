@@ -165,6 +165,45 @@ Consequences for gating:
 - For >= 8,192 context the L2 rung is the KL capture-patch route of this doc. L1 is
   unaffected (deterministic on the emulator).
 
+## Scope note, 2026-12-17: the end-to-end determinism boundary is a host-scheduler property, not a kernel property
+
+The master-architect verdict of 2026-12-17 (`loom-optimized:tools/c2/refbase-20261215/w28a-architect/REPORT.md`,
+verdict A) closes the campaign's determinism question as a characterized host-scheduling limitation,
+and requires exactly one scope sentence on any claim that touches end-to-end determinism:
+
+> End-to-end determinism holds given a fixed epoch plan (row table + cursor + caps); concurrent admission
+> order under epoch-budget overrun is outside the proven boundary and is a host-scheduler property, not a
+> kernel property.
+
+What that means for this document's ladder:
+
+- **Deterministic, measured (`tested`).** Given a fixed epoch plan — which includes fresh restarts —
+  generations are bit-identical. Logit-level receipt: the EXP-2 window captured 72/72 rows and scored
+  80/80 position-comparisons at max|Δv| = max|Δx| = 0.0, every compared column (200,058 × 80) at 0 ULP,
+  0 argmax changes (`loom-optimized:tools/c2/refbase-20261215/w25a-exp2-window/records/w23b-exp2-verdict-20261217.json`;
+  the record's own coverage caveat: no arm captured the known-nondeterministic overrun cell itself).
+  Ordered (staggered) submission pins which session an epoch-budget overrun truncates and reproduces
+  the control's truncated-family numerics bit-identically
+  (`loom-optimized:tools/c2/refbase-20261215/w27b-ordered-submit/REPORT.md`, arms B1/B2).
+- **Not deterministic, measured (`tested`).** Concurrent multi-session prefill whose token sum exceeds
+  `prefill_capacity` (an epoch-budget overrun): host admission/accept order selects which span is
+  truncated, the truncated span's continuation epoch has different numerics than a full-span epoch,
+  and T=0 text fans out across restarts (`loom-optimized:tools/c2/refbase-20261215/w22a-exact-bisect/`,
+  `w26a-armd/`, `w27b-ordered-submit/`, `w28b-admit-logz/`). The deployed binary assigns rows strict
+  FIFO by accept order (18/18 rounds), so the variable is the client's arrival race — not a kernel or
+  program property.
+- **Gating consequence.** The L1/L2/L3 ladder above is unaffected: the packer and the admission layer
+  are host C code outside the certified program, and every kernel claim in this programme sits below
+  that boundary. But any end-to-end reproducibility claim (fingerprint sets, A-vs-A token identity,
+  KL arms compared across restarts) must state that admission order was fixed — single session,
+  ordered submission, or Σ active-row tokens ≤ prefill_capacity — or carry the boundary sentence.
+- **Do not conflate with "Measured floor (2)" above.** That boundary ([strix-host], context ≥ 8,192) is
+  a split-span attention mechanism inside the program on gfx1151; this one is host admission ordering
+  on the [gpu-host] text path. Different hosts, different mechanisms; neither is evidence for the other.
+
+Boundary document with the full mechanism chain, record citations, artifact pins and mitigations:
+`loom-optimized:docs/DETERMINISM-BOUNDARY-20261217.md`.
+
 ## Promotion rule (proposed, applied from the next batch)
 
 A kernel change may enter a deployment bundle only if:

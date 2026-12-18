@@ -6545,6 +6545,304 @@ index 0000000..0250ea5
 +
 +end LarkKvReadAgree
 \ No newline at end of file
+diff --git a/lean/Lark/MmaBlockExact.lean b/lean/Lark/MmaBlockExact.lean
+new file mode 100644
+index 0000000..44f03b0
+--- /dev/null
++++ b/lean/Lark/MmaBlockExact.lean
+@@ -0,0 +1,292 @@
++/-
++  Lark.MmaBlockExact — Q8_0 GEMM reduction, exactness of the int8 product
++  reduction at the contract layer.
++
++Context. The MoE GEMM (k = 2304 = 72 blocks of 32, one f16 scale per
++32-element block) is being ported from vector int8 dot products to 16x16x16
++f16 matrix cores with an f32 accumulator. Each int8 value is decoded to f16
++(exact: every |q| <= 127 is exactly representable), the matrix multiply
++accumulates in f32, and the block scale is applied per 32-element block.
++
++The correctness claim, and the arithmetic content this file proves:
++
++  * Within one 32-element block, every partial sum of int8 products is an
++    integer bounded by 32 * 127 * 127 = 516,128 < 2^24 = 16,777,216, so
++    every intermediate is exactly representable in f32 (`f32Exact`: absolute
++    value below 2^24, the 24-bit significand of single precision) and the
++    accumulation order cannot change the result.
++
++  * The full-k reduction into a 32-bit integer accumulator is bounded by
++    2304 * 127 * 127 = 37,161,216 < 2^31, i.e. < 2^24 * 2^7, so the integer
++    accumulator never overflows either.
++
++  Conditional part of the claim, stated, not proved here: the result is
++bit-exact against an integer oracle *conditional on the hardware computing
++each f16 product exactly and adding in round-to-nearest f32*. The hardware
++  side is modelled by an abstract rounding function `rne` assumed to fix every
++  f32-exact value (`h_rne` in the accumulation theorems); that assumption is
++  a property of the device, not of the arithmetic.
++
++  Contract layer: the statements are pure `Int`/`Nat`/`List` arithmetic over
++  an abstract bounded input list, with no kernel or hardware identifiers; they
++  must survive an engine swap. `ps`/`order` stand for the list of products
++  q_i * r_i of the block (or of an accumulation of it); `productBound` is the
++  bridge from per-code bounds |q_i|, |r_i| <= 127 to the per-product bound
++  used throughout.
++
++  Core Lean 4.19 only (no `ring`, no `norm_num`, no `by_contra`); proofs use
++  `omega`, `decide` on closed numeric goals, and core lemmas. No axioms beyond
++  Lean's own foundations.
++-/
++
++namespace MmaBlockExact
++
++open Nat
++
++/-- Q8_0 code bound: every int8 code satisfies |q| <= 127. -/
++def qBound : Int := 127
++
++/-- Q8_0 scale block: 32 elements per f16 scale. -/
++def blockSize : Nat := 32
++
++/-- Depth k of the GEMM reduction: 72 blocks of 32. -/
++def fullK : Nat := 2304
++
++theorem fullKIs72Blocks : fullK = 72 * blockSize := by decide
++
++/--
++A single int8 product is bounded: |q * r| <= 127 * 127 whenever
++|q|, |r| <= 127. In the kernel, `ps` (below) is the list of such products
++q_i * r_i of one block.
++-/
++theorem productBound (q r : Int) (hq : q.natAbs ≤ 127) (hr : r.natAbs ≤ 127) :
++    (q * r).natAbs ≤ 127 * 127 := by
++  rw [Int.natAbs_mul]
++  exact Nat.mul_le_mul hq hr
++
++/--
++Triangle bound on a running sum: if every term of `ps` satisfies
++|x| <= B, then |Σ ps| <= length * B. Induction with the integer triangle
++inequality; the proof uses no hypothesis on the length of `ps`, so it holds
++for prefixes, sub-lists and the full list alike.
++-/
++theorem listSumBound (ps : List Int) (B : Nat) (hb : ∀ (x : Int), x ∈ ps → x.natAbs ≤ B) :
++    ps.sum.natAbs ≤ ps.length * B := by
++  induction ps with
++  | nil =>
++    simp only [List.sum_nil]
++    exact Nat.zero_le _
++  | cons x xs ihs =>
++    have hbx : ∀ (z : Int), z ∈ xs → z.natAbs ≤ B := fun z hz => hb z (List.mem_cons_of_mem x hz)
++    have hx : x.natAbs ≤ B := hb x List.mem_cons_self
++    rw [List.sum_cons]
++    calc (x + xs.sum).natAbs ≤ x.natAbs + xs.sum.natAbs := Int.natAbs_add_le _ _
++      _ ≤ B + xs.sum.natAbs := Nat.add_le_add_right hx _
++      _ ≤ B + xs.length * B := Nat.add_le_add_left (ihs hbx) _
++      _ = (xs.length + 1) * B := by rw [Nat.add_mul, Nat.one_mul, ← Nat.add_comm]
++
++/-- The block bound as a numeric fact: 32 * 127 * 127 = 516,128. -/
++theorem blockBoundValue : blockSize * 127 * 127 = 516128 := by decide
++
++/--
++516,128 < 2^24 = 16,777,216: every block partial sum (below) fits in the
++24-bit significand of single precision.
++-/
++theorem blockBoundBelow2pow24 : blockSize * 127 * 127 < 2 ^ 24 := by decide
++
++/-- The full-k bound as a numeric fact: 2304 * 127 * 127 = 37,161,216. -/
++theorem fullKValue : fullK * 127 * 127 = 37161216 := by decide
++
++/--
++32-bit integer accumulator safety for the whole reduction:
++2304 * 127 * 127 = 37,161,216 < 2^31, so the integer accumulator over all
++72 blocks never overflows.
++-/
++theorem fullKBelow2pow31 : fullK * 127 * 127 < 2 ^ 31 := by decide
++
++/-- 2^31 = 2^24 * 2^7: the same bound stated against 2^24 * 2^7. -/
++theorem twoPow31Is224Times27 : 2 ^ 31 = 2 ^ 24 * 2 ^ 7 := by
++  rw [show (31 : Nat) = 24 + 7 from rfl, Nat.pow_add]
++
++/-- 2304 * 127 * 127 < 2^24 * 2^7 (= 2^31), restated form of `fullKBelow2pow31`. -/
++theorem fullKBelow224Times27 : fullK * 127 * 127 < 2 ^ 24 * 2 ^ 7 := by
++  rw [← twoPow31Is224Times27]
++  exact fullKBelow2pow31
++
++/--
++Every prefix of the reduction is bounded. For `ps` the list of block
++products (each |q_i * r_i| <= 127 * 127, by `productBound`); in a
++32-element block, the partial sum after any prefix of at most 32 terms
++satisfies |Σ| <= m * 127 * 127; at m = 32 this is the full block sum,
++bounded by 516,128 < 2^24.
++-/
++theorem blockPartialSumBound (ps : List Int)
++    (hps : ∀ (x : Int), x ∈ ps → x.natAbs ≤ 127 * 127)
++    (m : Nat) :
++    (ps.take m).sum.natAbs ≤ m * (127 * 127) := by
++  have htake : ∀ (x : Int), x ∈ ps.take m → x.natAbs ≤ 127 * 127 := fun x hx =>
++    hps x (List.mem_of_mem_take hx)
++  exact Nat.le_trans (listSumBound (ps.take m) (127 * 127) htake)
++    (Nat.mul_le_mul (List.length_take_le m ps) (Nat.le_refl _))
++
++/--
++`l.take n = l` when the list is at most as long as `n`. (Core `List.take`
++has no such lemma; used to turn prefix bounds into full-block bounds.)
++-/
++private theorem listTakeGeLength (l : List Int) (n : Nat) (h : l.length ≤ n) : l.take n = l := by
++  have H : ∀ (l : List Int), ∀ (n : Nat), l.length ≤ n → l.take n = l := by
++    intro l
++    induction l with
++    | nil =>
++      intro n h
++      simp only [List.take_nil]
++    | cons x xs ihs =>
++      intro n h
++      cases n with
++      | zero =>
++        have hz : (x :: xs).length = 0 := Nat.eq_zero_of_le_zero h
++        rw [List.length_cons, ← Nat.succ_eq_add_one] at hz
++        exact False.elim (Nat.succ_ne_zero xs.length hz)
++      | succ n' =>
++        have hxs : xs.length ≤ n' := by
++          rw [List.length_cons, ← Nat.succ_eq_add_one] at h
++          exact Nat.le_of_succ_le_succ h
++        rw [List.take_succ_cons]
++        exact (List.cons_inj_right x).mpr (ihs n' hxs)
++  exact H l n h
++
++/--
++The full 32-element block sum is bounded: |Σ_i q_i * r_i| <= 32 * 127 * 127
++= 516,128 < 2^24.
++-/
++theorem blockSumBound (ps : List Int)
++    (hps : ∀ (x : Int), x ∈ ps → x.natAbs ≤ 127 * 127)
++    (hlen : ps.length = blockSize) :
++    ps.sum.natAbs ≤ blockSize * (127 * 127) := by
++  have htake : ps.take blockSize = ps := listTakeGeLength ps blockSize (hlen ▸ Nat.le_refl _)
++  rw [← htake]
++  exact blockPartialSumBound ps hps blockSize
++
++/--
++Exact representability in single precision, contract form: an integer is
++exactly representable in f32 iff its absolute value is below 2^24 (the
++24-bit significand holds every integer of magnitude < 2^24). Stated over
++the integers, no format or device identifiers.
++-/
++def f32Exact (n : Int) : Prop := n.natAbs < 2 ^ 24
++
++/--
++Every prefix sum of the block reduction is exactly representable in f32:
++|Σ of any prefix| <= m * 127^2 <= 32 * 127^2 < 2^24.
++-/
++theorem blockPrefixF32Exact (ps : List Int)
++    (hps : ∀ (x : Int), x ∈ ps → x.natAbs ≤ 127 * 127)
++    (m : Nat) (hm : m ≤ blockSize) :
++    f32Exact ((ps.take m).sum) := by
++  rw [f32Exact]
++  calc (ps.take m).sum.natAbs ≤ m * (127 * 127) := blockPartialSumBound ps hps m
++    _ ≤ blockSize * (127 * 127) := Nat.mul_le_mul hm (Nat.le_refl _)
++    _ < 2 ^ 24 := blockBoundBelow2pow24
++
++/--
++The full block sum is exactly representable in f32.
++-/
++theorem blockSumF32Exact (ps : List Int)
++    (hps : ∀ (x : Int), x ∈ ps → x.natAbs ≤ 127 * 127)
++    (hlen : ps.length = blockSize) :
++    f32Exact (ps.sum) := by
++  rw [f32Exact]
++  calc ps.sum.natAbs ≤ blockSize * (127 * 127) := blockSumBound ps hps hlen
++    _ < 2 ^ 24 := blockBoundBelow2pow24
++
++/--
++An rne-accumulated fold computes the exact integer sum, provided the
++running sum after every prefix is f32-exact: no step rounds, so the
++accumulator tracks the exact integer sum from `b` onward. `order = pre ++
++rest` ranges over all prefixes `pre` of `order`; `h_rne` is the device
++contract (round-to-nearest f32 fixes its exactly representable inputs).
++-/
++theorem rneFoldExact {rne : Int → Int}
++    (h_rne : ∀ (s : Int), f32Exact s → rne s = s)
++    (order : List Int) (b : Int) (hb : f32Exact b)
++    (hinv : ∀ (pre rest : List Int), order = pre ++ rest → f32Exact (b + pre.sum)) :
++    order.foldl (fun acc x => rne (acc + x)) b = b + order.sum := by
++  have H : ∀ (order : List Int) (b : Int), f32Exact b →
++      (∀ (pre rest : List Int), order = pre ++ rest → f32Exact (b + pre.sum)) →
++      order.foldl (fun acc x => rne (acc + x)) b = b + order.sum := by
++    intro order
++    induction order with
++    | nil =>
++      intro b hb hinv
++      simp only [List.foldl_nil, List.sum_nil]
++      exact (Int.add_zero b).symm
++    | cons x os iho =>
++      intro b hb hinv
++      have hstep : f32Exact (b + x) := by
++        dsimp only [f32Exact]
++        have hstep' : (b + [x].sum).natAbs < 2 ^ 24 := by
++          dsimp only [f32Exact]
++          exact hinv [x] os (by simp)
++        rw [List.sum_cons, List.sum_nil, Int.add_zero] at hstep'
++        exact hstep'
++      rw [List.foldl_cons, h_rne (b + x) hstep]
++      rw [iho (b + x) hstep (fun pre rest hsplit => by
++        rw [Int.add_assoc, ← List.sum_cons]
++        exact hinv (x :: pre) rest (by rw [List.cons_append, hsplit]))]
++      rw [List.sum_cons, Int.add_assoc]
++  rw [H order b hb hinv]
++
++/--
++Order independence of the block accumulation.
++
++`order` is any listing of the block products: 32 terms, each an int8
++product bounded by 127 * 127 (in the kernel, the q_i * r_i of the block in
++the hardware's accumulation order, with the per-term bound from
++`productBound`). If the device's round-to-nearest f32 addition is exact on
++f32-exact values (`h_rne`), then the rne-accumulated running sum from 0
++equals the exact integer sum of the products: every prefix sum of any
++listing of 32 such terms is f32-exact (`blockPrefixF32Exact`), so no step
++ever rounds. The result is therefore independent of the accumulation
++order, and the reduction is bit-exact against an integer oracle —
++conditional, as stated, on the device contract `h_rne`.
++-/
++theorem blockAccumulationOrderIndependent {rne : Int → Int}
++    (h_rne : ∀ (s : Int), f32Exact s → rne s = s)
++    (order : List Int)
++    (hlen : order.length = blockSize)
++    (horder : ∀ (x : Int), x ∈ order → x.natAbs ≤ 127 * 127) :
++    order.foldl (fun acc x => rne (acc + x)) 0 = order.sum := by
++  have h0 : f32Exact 0 := by
++    simp only [f32Exact, Int.natAbs_zero]
++    exact (by decide : 0 < 2 ^ 24)
++  rw [rneFoldExact h_rne order 0 h0 (fun pre rest hsplit => by
++    have hmem : ∀ (x : Int), x ∈ pre → x.natAbs ≤ 127 * 127 := fun x hx =>
++      horder x (by rw [hsplit]; exact List.mem_append.mpr (Or.inl hx))
++    have hlenp : pre.length ≤ blockSize := by
++      rw [hsplit, List.length_append] at hlen
++      omega
++    have hsum := listSumBound pre (127 * 127) hmem
++    rw [f32Exact]
++    calc (0 + pre.sum).natAbs = pre.sum.natAbs := by rw [Int.zero_add]
++      _ ≤ pre.length * (127 * 127) := hsum
++      _ ≤ blockSize * (127 * 127) := Nat.mul_le_mul hlenp (Nat.le_refl _)
++      _ < 2 ^ 24 := blockBoundBelow2pow24
++  ), Int.zero_add]
++
++#print axioms MmaBlockExact.blockBoundValue
++#print axioms MmaBlockExact.blockBoundBelow2pow24
++#print axioms MmaBlockExact.fullKValue
++#print axioms MmaBlockExact.fullKBelow2pow31
++#print axioms MmaBlockExact.fullKBelow224Times27
++#print axioms MmaBlockExact.twoPow31Is224Times27
++#print axioms MmaBlockExact.fullKIs72Blocks
++#print axioms MmaBlockExact.productBound
++#print axioms MmaBlockExact.listSumBound
++#print axioms MmaBlockExact.blockPartialSumBound
++#print axioms MmaBlockExact.blockSumBound
++#print axioms MmaBlockExact.blockPrefixF32Exact
++#print axioms MmaBlockExact.blockSumF32Exact
++#print axioms MmaBlockExact.rneFoldExact
++#print axioms MmaBlockExact.blockAccumulationOrderIndependent
++
++end MmaBlockExact
 diff --git a/lean/Lark/Model.lean b/lean/Lark/Model.lean
 index a46e9c4..cb3bc47 100644
 --- a/lean/Lark/Model.lean
@@ -7549,6 +7847,269 @@ index 0000000..44407b6
 +#print axioms LarkRaceFree.raceFree_of_uniqueWriter_splits
 +
 +end LarkRaceFree
+diff --git a/lean/Lark/StagingIndex.lean b/lean/Lark/StagingIndex.lean
+new file mode 100644
+index 0000000..20a7e32
+--- /dev/null
++++ b/lean/Lark/StagingIndex.lean
+@@ -0,0 +1,257 @@
++/-
++  Lark.StagingIndex — the LDS staging index of `g_ink_attn_split_span_q1`
++  after the s52-restore-20261212 patch (program `bad80905`, APU service of
++  record, ledger row 19).
++
++  The patch moves the FAR-loop KV page read through a kernel-scope 4 KiB
++  workgroup buffer, view `2x8x2x16x8xf8E4M3` (2 planes x 8 row-blocks x
++  2 half-heads x 16 columns x 8 bytes).  Wave 0 (the 32 lanes with
++  `subgroup.id = 0`) stages the page: for each row-block `si` and plane
++  (`%c0` = K, `%c1` = V) each lane stores the 8-byte vector it would have
++  loaded directly, at the slot named by its own (half-head, column) pair,
++  which the kernel computes as `hf = lane / 16`, `c = lane % 16`
++  (`patched.loom:45339-45342`, `kernel.subgroup.lane.id`, 0..31).  A
++  `kernel.barrier<workgroup>` follows, and all 96 lanes then load their
++  8-byte slices back through the buffer (`patched.loom:45451-45453`).
++
++  This module states and proves condition (a) of the staging-identity
++  claim: the staging map is a bijection from the staging units
++  (lane, si, plane, byte) onto the 4096 cells of the buffer, and its
++  image is exactly the set of cells the consumers read.  The arithmetic
++  content is the collapse of the view offset,
++
++      (lane / 16) * 128 + (lane % 16) * 8  =  8 * lane,
++
++  which `Nat.div_add_mod` supplies; every remaining step is an
++  application of `LarkIndexInj.rowMajor_inj` with the digit bounds of
++  the view.  No `native_decide`, no axioms beyond what those lemmas
++  already carry; `decide` appears only on closed small inequalities.
++  Core only (4.19).
++-/ 
++import Lark.IndexInj
++
++namespace LarkStagingIndex
++
++open LarkIndexInj
++
++/-! ### The view geometry -/
++
++/-- Byte stride of the last view axis (8 bytes per (plane, si, hf, c)). -/
++def cStride : Nat := 8
++/-- Stride of the column axis: 16 columns x 8 bytes. -/
++def hfStride : Nat := 16 * cStride
++/-- Stride of the half-head axis: 2 hf x 16 c x 8 B. -/
++def siStride : Nat := 2 * 16 * cStride
++/-- Stride of the row-block axis: 8 si x 2 hf x 16 c x 8 B. -/
++def planeStride : Nat := 8 * 2 * 16 * cStride
++/-- Cells in the 4 KiB buffer: 2 planes x 8 si x 2 hf x 16 c x 8 B. -/
++def pageCells : Nat := 2 * planeStride
++
++/-- The row-major flat offset of cell `(plane, si, hf, c, i)` of the
++    staging view. -/
++def viewCell (plane si hf c i : Nat) : Nat :=
++  plane * planeStride + si * siStride + hf * hfStride + c * cStride + i
++
++/-! ### The q1 lane assignment -/
++
++/-- `hf = lane / 16` (`patched.loom:45339`). -/
++def laneHf (lane : Nat) : Nat := lane / 16
++/-- `c = lane % 16` (`patched.loom:45341`). -/
++def laneC (lane : Nat) : Nat := lane % 16
++
++/-- The flat cell whose 8-byte block a wave-0 staging store at row-block
++    `si`, plane `plane` writes for lane `lane`; `i` is the byte within the
++    8-byte vector. -/
++def stageCell (lane si plane i : Nat) : Nat :=
++  viewCell plane si (laneHf lane) (laneC lane) i
++
++/-- The lane assignment is onto the view's (hf, c) rectangle: every
++    `(hf, c)` with `hf < 2`, `c < 16` is the pair of the lane
++    `hf * 16 + c`, which lies in 0..31. -/
++theorem laneHfC_surj (hf c : Nat) (hhf : hf < 2) (hc : c < 16) :
++    ∃ lane, lane < 32 ∧ laneHf lane = hf ∧ laneC lane = c := by
++  refine ⟨hf * 16 + c, ?_, ?_, ?_⟩
++  · simpa [Nat.mul_comm] using rowMajor_in_range 2 16 c hf hhf hc
++  · rw [laneHf, Nat.add_comm, Nat.add_mul_div_right _ _ (show 0 < 16 from by omega),
++      Nat.div_eq_of_lt hc, Nat.zero_add]
++  · rw [laneC, Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hc]
++
++set_option linter.unusedVariables false in
++/-- The lane assignment is injective on the 32 lanes of a subgroup: the
++    (hf, c) pair names the lane uniquely. -/ 
++theorem laneHfC_inj (lane lane' : Nat) (hl : lane < 32) (hl' : lane' < 32)
++    (h : laneHf lane = laneHf lane' ∧ laneC lane = laneC lane') : lane = lane' := by
++  rw [← Nat.div_add_mod lane 16, ← Nat.div_add_mod lane' 16]
++  dsimp only [laneHf, laneC] at h
++  rw [h.1, h.2]
++
++/-! ### The staging index -/
++
++set_option linter.unusedVariables false in
++/-- **The collapse.**  The (hf, c) digits are the div/mod digits of the
++    lane by 16, so the 5-axis view offset collapses to the 4-digit
++    flattening `plane * 2048 + si * 256 + 8 * lane + i`: the staging
++    block of lane `lane` at row-block `si`, plane `plane` starts at that
++    flat cell. -/
++theorem stageCell_eq_flat (lane si plane i : Nat) (hl : lane < 32) :
++    stageCell lane si plane i = plane * planeStride + si * siStride + 8 * lane + i := by
++  unfold stageCell viewCell laneHf laneC
++  rw [hfStride, cStride]
++  omega
++
++set_option linter.unusedVariables false in
++/-- **In range.**  Every staging target lies inside the 4096-cell buffer. -/
++theorem stageCell_in_range (lane si plane i : Nat)
++    (hl : lane < 32) (hs : si < 8) (hp : plane < 2) (hi : i < 8) :
++    stageCell lane si plane i < pageCells := by
++  rw [stageCell_eq_flat lane si plane i hl]
++  have hp1 : plane * planeStride ≤ 1 * planeStride :=
++    Nat.mul_le_mul_right planeStride (show plane ≤ 1 from by omega)
++  have hs1 : si * siStride ≤ 7 * siStride :=
++    Nat.mul_le_mul_right siStride (show si ≤ 7 from by omega)
++  have hl1 : 8 * lane ≤ 8 * 31 := by
++    simpa [Nat.mul_comm] using (Nat.mul_le_mul_right 8 (show lane ≤ 31 from by omega))
++  have hi1 : i ≤ 7 := by omega
++  have hb : plane * planeStride + si * siStride + 8 * lane + i ≤
++        1 * planeStride + 7 * siStride + 8 * 31 + 7 :=
++    Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hp1 hs1) hl1) hi1
++  have hb' : plane * planeStride + si * siStride + 8 * lane + i < pageCells :=
++    Nat.lt_of_le_of_lt (by simpa [planeStride, siStride, pageCells] using hb) (by decide)
++  exact hb'
++
++/-- **Injectivity (the collision half of condition (a)).**  Two staging
++    units hit the same cell only if they are the same unit.  Proof: the
++    collapse, then three peels of the mixed-radix flattening —
++    (rows, cols) = (2, 2048), (8, 256), (32, 8) — each discharged by
++    `LarkIndexInj.rowMajor_inj`. -/
++theorem stageCell_inj (lane si plane i lane' si' plane' i' : Nat)
++    (hl : lane < 32) (hs : si < 8) (hp : plane < 2) (hi : i < 8)
++    (hl' : lane' < 32) (hs' : si' < 8) (hp' : plane' < 2) (hi' : i' < 8)
++    (h : stageCell lane si plane i = stageCell lane' si' plane' i') :
++    lane = lane' ∧ si = si' ∧ plane = plane' ∧ i = i' := by
++  rw [stageCell_eq_flat lane si plane i hl, stageCell_eq_flat lane' si' plane' i' hl'] at h
++  have hB : si * siStride + 8 * lane + i < planeStride := by
++    have h1 : si * siStride + 8 * lane + i ≤ 7 * siStride + 8 * 31 + 7 := by
++      have hs1 := Nat.mul_le_mul_right siStride (show si ≤ 7 from by omega)
++      have hl1 : 8 * lane ≤ 8 * 31 := by
++        simpa [Nat.mul_comm] using (Nat.mul_le_mul_right 8 (show lane ≤ 31 from by omega))
++      have hi1 : i ≤ 7 := by omega
++      exact Nat.add_le_add (Nat.add_le_add hs1 hl1) hi1
++    exact Nat.lt_of_le_of_lt (by simpa [siStride, planeStride] using h1) (by decide)
++  have hB' : si' * siStride + 8 * lane' + i' < planeStride := by
++    have h1 : si' * siStride + 8 * lane' + i' ≤ 7 * siStride + 8 * 31 + 7 := by
++      have hs1 := Nat.mul_le_mul_right siStride (show si' ≤ 7 from by omega)
++      have hl1 : 8 * lane' ≤ 8 * 31 := by
++        simpa [Nat.mul_comm] using (Nat.mul_le_mul_right 8 (show lane' ≤ 31 from by omega))
++      have hi1 : i' ≤ 7 := by omega
++      exact Nat.add_le_add (Nat.add_le_add hs1 hl1) hi1
++    exact Nat.lt_of_le_of_lt (by simpa [siStride, planeStride] using h1) (by decide)
++  have hp_eq : plane = plane' := by
++    have hrow : rowMajor planeStride (si * siStride + 8 * lane + i) plane =
++          rowMajor planeStride (si' * siStride + 8 * lane' + i') plane' := by
++      unfold rowMajor
++      rw [← Nat.add_assoc (plane * planeStride) (si * siStride + 8 * lane) i,
++          ← Nat.add_assoc (plane * planeStride) (si * siStride) (8 * lane),
++          ← Nat.add_assoc (plane' * planeStride) (si' * siStride + 8 * lane') i',
++          ← Nat.add_assoc (plane' * planeStride) (si' * siStride) (8 * lane')]
++      exact h
++    exact (rowMajor_inj 2 planeStride (si * siStride + 8 * lane + i) (si' * siStride + 8 * lane' + i')
++      plane plane' hp hB hp' hB' hrow).2
++  have hrest : si * siStride + 8 * lane + i = si' * siStride + 8 * lane' + i' := by
++    have hrow : rowMajor planeStride (si * siStride + 8 * lane + i) plane =
++          rowMajor planeStride (si' * siStride + 8 * lane' + i') plane' := by
++      unfold rowMajor
++      rw [← Nat.add_assoc (plane * planeStride) (si * siStride + 8 * lane) i,
++          ← Nat.add_assoc (plane * planeStride) (si * siStride) (8 * lane),
++          ← Nat.add_assoc (plane' * planeStride) (si' * siStride + 8 * lane') i',
++          ← Nat.add_assoc (plane' * planeStride) (si' * siStride) (8 * lane')]
++      exact h
++    exact (rowMajor_inj 2 planeStride (si * siStride + 8 * lane + i) (si' * siStride + 8 * lane' + i')
++      plane plane' hp hB hp' hB' hrow).1
++  have hC : 8 * lane + i < siStride := by
++    have h1 : 8 * lane + i ≤ 8 * 31 + 7 := by
++      have hl1 : 8 * lane ≤ 8 * 31 := by
++        simpa [Nat.mul_comm] using (Nat.mul_le_mul_right 8 (show lane ≤ 31 from by omega))
++      have hi1 : i ≤ 7 := by omega
++      exact Nat.add_le_add hl1 hi1
++    exact Nat.lt_of_le_of_lt (by simpa [siStride] using h1) (by decide)
++  have hC' : 8 * lane' + i' < siStride := by
++    have h1 : 8 * lane' + i' ≤ 8 * 31 + 7 := by
++      have hl1 : 8 * lane' ≤ 8 * 31 := by
++        simpa [Nat.mul_comm] using (Nat.mul_le_mul_right 8 (show lane' ≤ 31 from by omega))
++      have hi1 : i' ≤ 7 := by omega
++      exact Nat.add_le_add hl1 hi1
++    exact Nat.lt_of_le_of_lt (by simpa [siStride] using h1) (by decide)
++  have hsi : si = si' := by
++    have hrow : rowMajor siStride (8 * lane + i) si = rowMajor siStride (8 * lane' + i') si' := by
++      unfold rowMajor
++      rw [← Nat.add_assoc (si * siStride) (8 * lane) i, hrest, Nat.add_assoc (si' * siStride) (8 * lane') i']
++    exact (rowMajor_inj 8 siStride (8 * lane + i) (8 * lane' + i')
++      si si' hs hC hs' hC' hrow).2
++  have hL : 8 * lane + i = 8 * lane' + i' := by
++    have hrow : rowMajor siStride (8 * lane + i) si = rowMajor siStride (8 * lane' + i') si' := by
++      unfold rowMajor
++      rw [← Nat.add_assoc (si * siStride) (8 * lane) i, hrest, Nat.add_assoc (si' * siStride) (8 * lane') i']
++    exact (rowMajor_inj 8 siStride (8 * lane + i) (8 * lane' + i')
++      si si' hs hC hs' hC' hrow).1
++  have hil : i = i' ∧ lane = lane' := by
++    have hrow : rowMajor cStride i lane = rowMajor cStride i' lane' := by
++      unfold rowMajor
++      rw [cStride, Nat.mul_comm _ _, hL, Nat.mul_comm _ _]
++    exact rowMajor_inj 32 cStride i i' lane lane' hl hi hl' hi' hrow
++  exact ⟨hil.2, hsi, hp_eq, hil.1⟩
++
++/-- **Exact-once coverage (the image half of condition (a)).**  Every
++    cell of the 4 KiB buffer is the target of exactly one staging unit,
++    namely the unit `(lane, si, plane, i)` read off `a` by successive
++    div/mod: `plane = a / 2048`, `si = (a % 2048) / 256`,
++    `lane = ((a % 256) / 8)`, `i = a % 8`.  Uniqueness is
++    `stageCell_inj`.  The consumers read every one of these cells
++    (both planes, all 8 row-blocks, all 32 (hf, c) pairs over the 96
++    lanes, all 8 bytes), so the image of the staging map is exactly the
++    consumed set. -/
++theorem stageCell_exactly_once (a : Nat) (ha : a < pageCells) :
++    ∃ (lane si plane i : Nat), lane < 32 ∧ si < 8 ∧ plane < 2 ∧ i < 8 ∧
++      stageCell lane si plane i = a ∧
++      ∀ (lane' si' plane' i' : Nat),
++        lane' < 32 ∧ si' < 8 ∧ plane' < 2 ∧ i' < 8 ∧
++        stageCell lane' si' plane' i' = a →
++        lane' = lane ∧ si' = si ∧ plane' = plane ∧ i' = i := by
++  let plane := a / planeStride
++  let rest := a % planeStride
++  let si := rest / siStride
++  let rest2 := rest % siStride
++  let lane := rest2 / cStride
++  let i := rest2 % cStride
++  have hplane : plane < 2 :=
++    Nat.div_lt_of_lt_mul (by simpa [pageCells, Nat.mul_comm] using ha)
++  have hsi : si < 8 :=
++    Nat.div_lt_of_lt_mul (by simpa [planeStride, siStride, Nat.mul_comm] using (Nat.mod_lt a (by decide)))
++  have hlane : lane < 32 :=
++    Nat.div_lt_of_lt_mul (by simpa [siStride, cStride, Nat.mul_comm] using (Nat.mod_lt rest (by decide)))
++  have hi : i < 8 := Nat.mod_lt rest2 (show 0 < cStride from by decide)
++  have hC : rest2 = 8 * lane + i := by
++    dsimp only [lane, i]
++    simpa [cStride, Nat.mul_comm] using (Nat.div_add_mod rest2 cStride).symm
++  have hB : rest = si * siStride + rest2 := by
++    dsimp only [si, rest2]
++    simpa [Nat.mul_comm] using (Nat.div_add_mod rest siStride).symm
++  have hA : a = plane * planeStride + rest := by
++    dsimp only [plane, rest]
++    simpa [Nat.mul_comm] using (Nat.div_add_mod a planeStride).symm
++  have heq : stageCell lane si plane i = a := by
++    rw [stageCell_eq_flat lane si plane i hlane]
++    calc
++      plane * planeStride + si * siStride + 8 * lane + i =
++          plane * planeStride + (si * siStride + (8 * lane + i)) := by rw [Nat.add_assoc, Nat.add_assoc]
++      _ = plane * planeStride + (si * siStride + rest2) := by rw [hC]
++      _ = plane * planeStride + rest := by rw [hB]
++      _ = a := hA.symm
++  refine ⟨lane, si, plane, i, hlane, hsi, hplane, hi, heq, ?_⟩
++  · rintro lane' si' plane' i' ⟨hl', hs', hp', hi', hq⟩
++    have hq' : stageCell lane' si' plane' i' = stageCell lane si plane i := by
++      simpa [heq] using hq
++    exact stageCell_inj lane' si' plane' i' lane si plane i hl' hs' hp' hi'
++      hlane hsi hplane hi hq'
++
++end LarkStagingIndex
 diff --git a/lean/Lark/SwaSpanPartition.lean b/lean/Lark/SwaSpanPartition.lean
 new file mode 100644
 index 0000000..0b1a886

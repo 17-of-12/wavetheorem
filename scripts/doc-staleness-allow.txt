@@ -70,6 +70,12 @@ work/f16/storage.loom # external loom-optimized window working storage (scripts/
 storage.json # external loom-optimized storage-record shape parsed by scripts/arena-geometry-check.py
 deploy/deploy-fp8-4x192k-big.draft0.json # external loom-optimized deck (AGENTS.md section 5 trap 45); see also the loom-optimized: prefix used in docs
 
+# --- the rocprofgui capture client, named bare in AGENTS.md §3 (lives in loom-optimized) ---
+mcp_http.py # loom-optimized:tools/c2/[gpu-host]-profwin-20261214/mcp_http.py — the capture client AGENTS.md §3 names without its repo prefix (the fixed copy is loom-optimized:tools/c2/refbase-20261215/h1-capture-attr/mcp_http.py); recorded as docs/50 row 134
+
+# --- W18-B ablation scorer, named bare in docs/50 (lives in loom-optimized) ---
+scan_score.py # loom-optimized:tools/c2/refbase-20261215/w18b-det-ablation-stage/bin/scan_score.py — the W18-B determinism-ablation scorer docs/50 names without its repo prefix (file presence verified 2026-12-16 by rg --files; W19-A added this exemption so the core doc-staleness gate is not blocked by an external-tree token)
+
 # --- loom-optimized docs cited by AGENTS trap 48 (external tree, repo-qualified) ---
 loom-optimized/docs/MODEL-CARD-INKLING2-20261206.md # external loom-optimized model-card table cited by AGENTS trap 48
 loom-optimized/docs/OFFICIAL-BENCH-COMPARISON-20261206.md # external loom-optimized benchmark comparison + retractions cited by AGENTS trap 48

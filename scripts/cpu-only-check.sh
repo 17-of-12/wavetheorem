@@ -160,6 +160,19 @@ export LARK VENV
 # a pinned sibling checkout of this tree, overridable for CI/elsewhere.
 RGATE="${RESEARCH_GATE_DIR:-$(cd "$(dirname "$0")/../.." && pwd)/research-gate}"
 
+# l1-dataflow-check.py lives in the loom-optimized tree (its programs and registry are
+# there). Resolve: explicit file -> loom-optimized dir -> sibling checkout. Echoes the
+# path, or returns 1 when nothing exists (the section turns that into a loud skip).
+l1_dataflow_check_path() {
+  local c
+  for c in "${L1_DATAFLOW_CHECK:-}" \
+           "${LOOM_OPTIMIZED_DIR:-[project-home]/projects/loom-optimized}/tools/c2/l1-dataflow-20261212/l1-dataflow-check.py" \
+           "$(cd "$(dirname "$0")/../.." && pwd)/loom-optimized/tools/c2/l1-dataflow-20261212/l1-dataflow-check.py"; do
+    [ -n "$c" ] && [ -f "$c" ] && { printf '%s\n' "$c"; return 0; }
+  done
+  return 1
+}
+
 # ---------------------------------------------------------------------------
 # Section tracking + JSON receipt
 # ---------------------------------------------------------------------------
@@ -302,6 +315,29 @@ sec_deploy_ledger() {
   ./scripts/deploy-ledger-check.sh
 }
 
+sec_doc_pins() {
+  echo "== hash tables in documents vs the tree (check-doc-pins) =="
+  # The ledger check above verifies the machine anchors against the live host; it says nothing
+  # about the sha256 tables written in prose, and that is the class W29-C had to catch by hand
+  # (four wrong rows in one document, then a fifth pairing error introduced by the fix -- see
+  # loom-optimized:docs/DETERMINISM-BOUNDARY-20261217.md §4). The checker lives in
+  # loom-optimized's campaign refbase-20261215 (lane W31-B) as
+  # loom-optimized:tools/c2/refbase-20261215/w31b-docpins/check_doc_pins.py, and checks this repository's
+  # documents too: its corpus names `lean-kernel:docs/34-DEPLOYMENT-LEDGER.md` explicitly, so a
+  # stale or mispaired hash in the ledger fails the gate that publishes the ledger.
+  # Each command forwards its status: bash ignores `set -e` inside a subshell run as part of a
+  # `||` list, so a silent tool must not be able to pass by being last.
+  local checker
+  checker="${LOOM_OPTIMIZED_DIR:-$(cd "$(dirname "$0")/../.." && pwd)/loom-optimized}"
+  checker="$checker/tools/c2/refbase-20261215/w31b-docpins/check_doc_pins.py"
+  if [ ! -f "$checker" ]; then
+    echo "DOC-PINS SKIP: $checker is absent; the hash tables in documents were NOT verified this run."
+    return 3
+  fi
+  python3 "$checker" --selftest | tail -1 || return 1
+  python3 "$checker" --all --quiet
+}
+
 sec_clean_build() {
   echo "== clean build (includes the axiom audit) =="
   lake build 2>&1 | tail -3
@@ -395,6 +431,39 @@ sec_alloc_abi() {
   python3 scripts/allocation-abi-check.py --selftest || return $?
   python3 scripts/allocation-abi-check.py || return $?
 }
+sec_l1_dataflow() {
+  echo "== L1 launch graph: dead producers and too-small bindings (loom-optimized l1-dataflow-check.py) =="
+  # The gate class the C1 arm-B program slipped through on 2026-12-12
+  # (loom-optimized tools/c2/c1-wrongout-20261212, records/sentinel-experiment-20261212.json):
+  # the L1 equivalence gate compares kernels against fixtures and never reads the
+  # program's launch graph, so a program whose producer kernel
+  # (`@g_ink_attn_rel_slab`, `@g_ink_attn_rel_slab_log2`) had ZERO launch sites passed
+  # 12/12 shapes bit-identically while the reader kept loading a slab at offset 65,536
+  # past a 65,536-byte weight view -- a silent out-of-bounds read that answered
+  # "17 x 23 -> User: 23 level: 23" when served. the allocation checker in
+  # loom-optimized (tools/c2/apu-swastage-20261211/allocation-check.py) is blind to the same
+  # class: its view_bytes returns None whenever the element count is not a literal, which is
+  # exactly the view<[%tokens]x24x1024xf32> the C1
+  # reader used, so it passed arm B with 4,756 views and 0 findings.
+  # The tool lives in loom-optimized (tools/c2/l1-dataflow-20261212/l1-dataflow-check.py)
+  # because that is where its programs and registry live; this section is its consumer on
+  # this side and resolves it through $L1_DATAFLOW_CHECK, then $LOOM_OPTIMIZED_DIR, then
+  # ../loom-optimized. Absent -> exit 3 with a named skip reason (never a silent PASS): a
+  # gate section that cannot see its input must say so in the receipt.
+  # `--selftest` runs the tool's built-in controls (the C1 defect reproduced in miniature,
+  # correct-program base, orphan, static and dynamic overruns, template.apply sites) AND
+  # re-verifies its program registry: every registered file's sha256 must match and every
+  # registered verdict must still be the derived one, so the C1 arm-B program staying broken
+  # is asserted, not assumed -- the doctrine scripts/arena-pairs.json uses for the same
+  # problem (drift is a named failure, never a silent skip).
+  local check
+  check=$(l1_dataflow_check_path) || {
+    echo "SKIP: l1-dataflow-check.py not found (set L1_DATAFLOW_CHECK or LOOM_OPTIMIZED_DIR)"
+    return 3
+  }
+  python3 "$check" --selftest || return $?
+  python3 "$check" --all || return $?
+}
 sec_stride_lemma() {
   echo "== stride-agreement lemma: Lean-backed stride adjudication (trap 46, proved half) =="
   # The static arena-geometry gate DETECTS a layout split by reading a program and its
@@ -480,6 +549,19 @@ sec_open_items_table() {
   # renders, every number is still present, and no other leg parses this file. It happened twice
   # on 2026-12-10/11 and only a human diff caught it.
   python3 ./scripts/check-open-items-table.py
+}
+
+sec_privilege() {
+  # The rule, the four shapes it catches and why they matter live in scripts/check-privilege.sh:
+  #   scripts/check-privilege.sh                 # this tree
+  #   scripts/check-privilege.sh <dir>           # any directory, for a planted control
+  # Short version: a bare mutating systemctl is polkit action manage-units; pkcheck on this host
+  # answers auth_admin_keep, so it asks the logged-in desktop session. On 2026-12-12 07:38:21 that
+  # put an authorisation dialog on Shawn's screen during a fleet-filter install, and the window
+  # drivers in this tree stop and start the production unit on every card window, where an
+  # unanswered dialog leaves a restore path stuck.
+  echo "== privilege: no mutating systemctl without sudo -n =="
+  ./scripts/check-privilege.sh
 }
 
 sec_doc_staleness() {
@@ -662,6 +744,7 @@ fi
 run_section "toolchain-pin"      core      sec_toolchain
 run_section "clean-build"        core      sec_clean_build
 run_section "deploy-ledger"      core      sec_deploy_ledger
+run_section "doc-pins"           core      sec_doc_pins
 
 # campaign KV port: needs verifier-port/ (not distributed in this release
 # tree), the 4.19 toolchain, and the pinned checkout. Inherently-external or
@@ -684,6 +767,7 @@ run_section "claim-scope"       core      sec_claim_scope
 run_section "spec-identity"     core      sec_spec_identity
 run_section "arena-geometry"    core      sec_arena_geometry
 run_section "alloc-abi"         core      sec_alloc_abi
+run_section "l1-dataflow"     core      sec_l1_dataflow
 run_section "stride-lemma"      core      sec_stride_lemma
 run_section "kvread-agree"      core      sec_kvread_agree
 run_section "decision-replay"   core      sec_decision_replay
@@ -703,6 +787,7 @@ fi
 run_section "pytest"             core      sec_pytest
 run_section "doc-staleness"      core      sec_doc_staleness
 run_section "open-items-table"   core      sec_open_items_table
+run_section "privilege"          core      sec_privilege
 run_section "docs-index"         core      sec_docs_index
 run_section "theorem-index"      core      sec_theorem_index
 

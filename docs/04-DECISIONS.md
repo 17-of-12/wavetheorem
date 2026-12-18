@@ -598,3 +598,57 @@ code (`scripts/patch-drift.py:39`, this section's anti-vacuity rule) but were
 never written into this file; the rule they carry — a gate that cannot fail is
 not a gate — is exercised here by the checker's `--selftest` controls and by
 `tests/test_kvread_agree.py`.
+
+
+## ADR-022 Certified adaptive attention: proceed only to the falsifier (2026-12-13)
+
+**Config.** Geometric KV block summaries (ball and box) with a softmax-mass bound, proposed
+for Inkling full-context attention on the R9700. Recorded in docs/56.
+
+**Decision.** The integer-programming paper the proposal came from is NOT load-bearing
+(`2^{O(n)}`, n = 129..12,288 blocks; the single-head case is a sort). The stated motivation
+(decode gap) is refuted by arithmetic: deleting attention entirely gives 210.5 tok/s, still
+below the reference's 235.1. The direction survives only as a prefill/TTFT lever, and only
+if a real-data measurement shows the bounds are tight enough to certify skipping.
+
+**Obligation that decides it.** Two statistics from one real-Q/K capture: oracle sparsity >= 50%
+at eps = 1e-2, and f_cert(1e-2) >= 0.5 for the better of the ball and the QUEST-style box.
+The proposal's denominator (`m * exp(s_max)`) is anti-conservative and is corrected in
+docs/56 section 3. The certificate is one-step conditional on an identical cache; no
+end-to-end generation claim is made.
+
+**Measured outcome (2026-12-14).** KILL, both gates: `f_cert(1e-2) = 0.0` and `f_oracle(1e-2) = 0.0195` at 33,792 keys (one capture, four global visits, float64 analysis over dumped q/K/r/rel_bias; per-head score sigma ~0.58, mass on ~3,400-3,800 of 33,792 keys). Even the oracle skips ~2% of blocks, so the workload is not block-sparse and no bound can certify skipping. Direction closed; agrees with published prior art. Artifacts in `inkling/tmp/attn-cert-capture/REPORT.md`.
+
+**Record correction (2026-12-15).** The 235.1 this ADR divides by is the reference's short-prompt `c4_steady.py` number (229.8 when re-measured with that script on 2026-12-14/15), while the 24.4 ms step it scales from is our **4x33K** step — two different regimes. Same-workload, the reference's 4x33K/256 aggregate is **201.97** (`loom-optimized:tools/c2/refbase-20261215/w2a-ref256-window/REPORT.md`, and that number is 3 concurrent streams at 40.69 plus one serialized solo session at 80.08), so the ADR's "delete attention entirely" bound of 210.5 sits **above** it rather than below it — the direction of the conclusion is unchanged (attention at 5.4 ms of a 24.4 ms step was never the gap) but the numbers behind it were. Our same-script short-prompt number, for the record, is **218.8** (`loom-optimized:tools/c2/refbase-20261215/c4-steady-ours-20261215.json`, ratio 0.952 to the reference's 229.8). The decision itself rests on the measured `f_cert`/`f_oracle` gates and is unaffected; the `1.43x` framing it inherited is superseded per `docs/56-CERTIFIED-ATTENTION-CONTRACT.md` §2.
+
+## ADR-023 MCP servers on [gpu-host] and the [strix-host] finding (2026-12-14)
+
+**Decision (operator).** Install the AMD/IntelliKit MCP servers on [gpu-host] so the tools that need a
+real ROCm stack (rocminfo, amd-smi, metrix, linex) run next to the R9700. This overrides AGENTS
+section 1's "no builds, compilers or config changes on the host" for this one task: the build
+happened under `[user-home]/mcp/` and `[user-home]/mcp-intellikit/`, touched no service,
+no `/opt/loom`, and no GPU 0 path.
+
+**What was built on [gpu-host].** venvs for `rocm_mcp` (amd-smi-mcp, rocminfo-mcp, hip-compiler-mcp,
+hip-docs-mcp), `metrix`, `uprof_mcp` and `linex`; registered in `~/[agent-config]/mcp.json` over ssh
+stdio as `[gpu-host]-rocminfo`, `[gpu-host]-amd-smi`, `[gpu-host]-metrix`, `[gpu-host]-linex`. Verified:
+`get_gpu_architecture` returns gfx1201 R9700 (64 CU) and the gfx1151 iGPU; `amd-smi list_gpus`
+returns all three BDFs. `kerncap`, `nexus` and `accordo` did NOT build: they fetch kerneldb from
+GitHub, whose CMake requires a static `libhsakmt.a` that the distro ROCm does not ship.
+
+**[strix-host] is not a ROCm host.** It has /dev/kfd and the amdgpu kernel driver, but no ROCm
+user space: no /opt/rocm, no hipcc, no rocminfo, no amd-smi, no rocprofv3 (Gentoo masks
+`dev-util/rocminfo` as ~amd64 and has no `amdsmi` package). Its inference stack runs on RADV
+Vulkan, and the box's own skill notes ROCm was found slower than Vulkan there. So no
+ROCm-dependent MCP server can run there without installing ROCm, which is a change the box's
+playbook does not ask for. Nothing was installed on [strix-host].
+
+**Cost.** [gpu-host]'s home directory grows by the IntelliKit venvs; nothing else changed.
+
+**Addendum (same day): [strix-host] via podman.** Docker is not installed there, podman is. A
+ROCm user space comes from the container image `localhost/mcp-intellikit`
+(`[user-home]/mcp-intellikit/Containerfile`, `FROM docker.io/rocm/dev-ubuntu-24.04:7.2.3`,
+IntelliKit packages pip-installed into `/opt/venv`), run with `--device /dev/kfd --device /dev/dri`.
+`rocminfo` inside it reports gfx1151 Radeon 8060S 40 CU and `amd-smi list_gpus` returns BDF
+[bdf]. Registered as `strix-rocminfo`, `strix-amd-smi`, `strix-metrix`, `strix-linex`,
+`strix-uprof` (ssh + `podman run -i` stdio). Nothing was installed on the host itself.

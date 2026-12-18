@@ -141,6 +141,29 @@ non-upstream branches `profiling/executable-traces` and `profiling/counters`. No
 0.3.0 from PyPI. Until that build exists, the counter columns have no source and must not be
 estimated from other numbers.
 
+## Verified on [gpu-host], SDK 0.3.0 (2026-12-14): `dispatch-events` works, `executable-traces` does not
+
+A window restart of `loom-serve-gfx12` with
+`--device_profiling_mode=executable-traces --device_profiling_output=...irpf` exits 1 on [gpu-host]:
+`runtime/src/iree/hal/driver/amd/gpu/profile.c:633: UNIMPLEMENTED; unsupported GPU profiling data
+families 0x40` (0x40 = the executable-traces family bit). The `Restart=on-failure` unit then
+restarted 59 times in 10 minutes before the driver's wait gave up. The working mode is
+`--device_profiling_mode=dispatch-events --device_profiling_output=<path>
+--device_profiling_flush_interval_ms=100`: per-dispatch device timestamps and durations, which is
+what the first [gpu-host] capture used (`loom-optimized:tools/c2/[gpu-host]-profwin-20261214/REPORT.md`).
+
+That capture (4 x 33,390-token prompts, deployed program `113c95b7…`, deck `ab5de9d3…`,
+draft_depth 2): 86,837 dispatch records retained with **13,478 dropped** (`IRPF dispatch-events
+chunk is TRUNCATED`; the 100 ms flush did not prevent it in the prefill), 91 distinct kernels,
+30.73 s of device busy in a 31.26 s span. A clean decode iteration is **1,982 dispatches,
+21.43 ms device busy** (span 23.19 ms, 92.4 % busy, median inter-dispatch gap 680 ns):
+attention 35.8 %, MoE 31.1 %, dense/mv 20.2 %, norm/other 12.4 %, kv-store 0.5 % of device time.
+`g_ink_attn_split_span_l1` alone is 24.3 % (8 calls, 652 µs each). The tail alternates with a
+2,114-dispatch drafted iteration whose device busy is 22.56 ms but whose span is 69.7-91.4 ms
+(a 45-67 ms device-idle gap inside the step). Prefill (startup + prefill, 30.56 s busy):
+MoE 41.0 %, attention 25.8 %, norm/other 23.0 %, dense 9.8 %. Still not available in 0.3.0:
+waves/ISA/counters (need the non-upstream libhrx builds).
+
 ## The upstream gate suite, and the gap our measurement found
 
 `loom-skills` ships `loom-benchmark/scripts/gates.sh`, whose gates are: `consistency` (prompts run

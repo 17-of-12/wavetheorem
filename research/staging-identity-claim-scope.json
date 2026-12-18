@@ -1,0 +1,10 @@
+{
+  "grid": {"known": false},
+  "block": {"known": true, "parametric": false, "min": 96, "max": 96},
+  "warp": {"known": true, "parametric": false, "min": 32, "max": 32},
+  "dtypes": {"known": true, "values": ["e4m3fn"]},
+  "aliasing": {"known": true, "values": ["none"]},
+  "in_place": {"known": true, "values": [false]},
+  "parametric": [],
+  "note": "Lark.StagingIndex (draft): condition (a) of the q1 LDS staging-identity claim. Program bad80905, kernel g_ink_attn_split_span_q1, region = the 4096 B KV page slice staged into the kernel-scope 4 KiB LDS view 2x8x2x16x8xf8E4M3, granularity = 8-byte (plane, si, hf, c, 0..7) cell. Quantifies over plane in 0..1, si in 0..7, lane in 0..31 (wave 0), byte in 0..7. grid left unknown: the claim is per-cell and workgroup-count-independent. aliasing=none and in_place=[false] state condition (b) (region read-only for the duration, no aliasing with written buffers) as a coverage premise of the claim, not as something the lemma establishes."
+}
