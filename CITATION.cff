@@ -8,7 +8,7 @@ authors:
     affiliation: "17 of 12 Research"
 version: "0.1.0"
 date-released: "2026-12-01"
-license: MIT
+license: LicenseRef-MITNC-1.0
 repository-code: "https://github.com/17-of-12/wavetheorem"
 url: "https://github.com/17-of-12/wavetheorem"
 abstract: >-

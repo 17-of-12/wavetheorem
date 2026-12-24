@@ -5,7 +5,7 @@ pinned, re-checkable verifier patch. A research project by 17 of 12 Research.
 
 Split license (see LICENSE):
 
-  * Code (MIT): `WaveTheorem/` (including `WaveTheorem.lean`),
+  * Code (MITNC-1.0): `WaveTheorem/` (including `WaveTheorem.lean`),
     `ConfigSearch.lean`, `Selftest.lean`, `python/`, `scripts/`, `tests/`,
     `rules/`, `schemas/`, `Makefile`, `lakefile.toml`, the `.loom` kernel
     sources and the JSON contracts/fixtures/manifests under `kernels/` and

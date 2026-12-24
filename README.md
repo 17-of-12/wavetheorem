@@ -2,7 +2,7 @@
 
 **Proof-guided GPU kernel engineering and optimization.** Lean 4 proofs about what an AMD kernel is allowed to do, checked by a CPU-only gate you can run yourself. Built around RDNA4 and LLM inference, and expanding into a reusable foundation for kernel development — by human engineers and by autonomous agents.
 
-[![Code license: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
+[![Code license: MITNC-1.0](https://img.shields.io/badge/code-MITNC--1.0-red.svg)](LICENSE)
 [![Prose license: CC BY 4.0](https://img.shields.io/badge/prose-CC%20BY%204.0-lightgrey.svg)](NOTICE)
 [![Proofs: Lean 4](https://img.shields.io/badge/proofs-Lean%204-orange.svg)](WaveTheorem/)
 [![Gate: CPU only](https://img.shields.io/badge/gate-CPU%20only-brightgreen.svg)](Makefile)
@@ -271,4 +271,4 @@ The ground rules live in [`docs/02-TRUST.md`](docs/02-TRUST.md) and the backlog:
 
 ## Licence
 
-Code is MIT. Prose and figures are CC BY 4.0. The verifier patch is distributed under the terms of the MIT-licensed project it patches; see [`NOTICE`](NOTICE) for the exact statement, including what is derived and what is not distributed.
+Code is MITNC-1.0 (`LicenseRef-MITNC-1.0`). Prose and figures are CC BY 4.0. The verifier patch is distributed under the terms of the MIT-licensed project it patches; see [`NOTICE`](NOTICE) for the exact statement, including what is derived and what is not distributed.
